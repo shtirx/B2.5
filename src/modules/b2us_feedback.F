@@ -69,6 +69,16 @@
      & fb_type(DEF_NATM) = 0, fb_rescale_option(DEF_NATM) = 0,
      & fb_actuator(DEF_NATM) = 0, fb_istra(DEF_NATM) = 0,
      & fb_reg(nMxFbReg) = 0, fb_regp(DEF_NATM,2) = 0 !these two arrays have same meaning as fbreg and fbregp above but are needed for conversion and namelist
+! csc generalised transport feedback (fb_type 19 + fb_actuator 9).
+!     No defaults: the entries below are mandatory for the scheme type
+!     they belong to (checked in init_feedback), and are ignored for
+!     any other scheme type.
+!     fb_field        (fb_type 19)    1 = ne, 2 = Te, 3 = Ti
+!     fb_alfa_channel (fb_actuator 9) 1 = na, 2 = te, 3 = ti, 4 = vsa
+!     fb_alfa_band    (fb_actuator 9) 1..4 = alfa1..alfa4 of the channel
+      integer, save :: fb_field(DEF_NATM) = 0,
+     & fb_alfa_band(DEF_NATM) = 0, fb_alfa_channel(DEF_NATM) = 0
+
       logical, save :: fb_type_inverse(DEF_NATM) = .false.
 
 ! csc old switches
@@ -121,7 +131,8 @@
      & fb_ib, fb_species, fb_type_inverse,
      & fb_puff_min, fb_puff_max,
      & fb_overshoot, fb_reg, fb_regp,
-     & fb_reg_par, fb_istra, fb_dist1, fb_dist2
+     & fb_reg_par, fb_istra, fb_dist1, fb_dist2,
+     & fb_field, fb_alfa_band, fb_alfa_channel
       data
      & feedback_namelist_used/.false./, feedback_read/.false./,
      & control_read/.false./
@@ -249,6 +260,8 @@ cxpb size is changed in b2mod_dimensions
       integer :: nFc, ns
       integer ifb, ifbb, istrai, icount
       integer ifbreg, is, ib, is0, is00, is_start, is_end, iatm
+      integer iband
+      real (kind=R8) :: idist1, idist2
       logical consistent, valid, done
 
       call subini('init_feedback')
@@ -809,7 +822,75 @@ cxpb size is changed in b2mod_dimensions
      .   'faulty parameters fb_regp!')
         call xertst(0.le.fb_reg_par(iFb,1).and.0.le.fb_reg_par(iFb,2),
      .   'faulty parameters fb_reg_par!')
+        call xertst(fb_type(iFb).ne.29,
+     .   'fb_type=29 is retired: use fb_type=19 with fb_field=2 (Te)')
+        call xertst(fb_actuator(iFb).ne.10,
+     .   'fb_actuator=10 is retired: use fb_actuator=9 with '//
+     .   'fb_alfa_channel=2 (te)')
+        if (fb_type(iFb).eq.19) call xertst(
+     .   1.le.fb_field(iFb).and.fb_field(iFb).le.3,
+     .   'faulty parameter fb_field! mandatory for fb_type 19: '//
+     .   '1 = ne, 2 = Te, 3 = Ti')
+        if (fb_actuator(iFb).eq.9) then
+          call xertst(1.le.fb_alfa_channel(iFb).and.
+     .     fb_alfa_channel(iFb).le.4,
+     .     'faulty parameter fb_alfa_channel! mandatory for '//
+     .     'fb_actuator 9: 1=na 2=te 3=ti 4=vsa')
+          call xertst(1.le.fb_alfa_band(iFb).and.
+     .     fb_alfa_band(iFb).le.4,
+     .     'faulty parameter fb_alfa_band! mandatory for '//
+     .     'fb_actuator 9: 1..4 = alfa1..alfa4')
+        endif
+        if (fb_actuator(iFb).eq.9) then
+          iband = fb_alfa_band(iFb)
+          if (iband.eq.1) call xertst(switch%bar_width.gt.0.0_R8,
+     .     'feedback: fb_alfa_band=1 (transport barrier) needs '//
+     .     'b2tqna_bar_width > 0')
+          if (iband.eq.4) call xertst(
+     .     fb_get_alfa(switch,fb_alfa_channel(iFb),4).gt.0.0_R8,
+     .     'feedback: fb_alfa_band=4 (divertor block) needs the '//
+     .     'corresponding b2tqna_<channel>_alfa4 > 0 in b2mn.dat')
+        endif
       end do
+
+! csc each transport feedback scheme must own its own switch
+      do ifb = 1, nFb
+        if (fb_actuator(ifb).ne.9) cycle
+        do ifbb = ifb+1, nFb
+          if (fb_actuator(ifbb).ne.9) cycle
+          call xertst(fb_alfa_code(ifb).ne.fb_alfa_code(ifbb),
+     .    'init_feedback: two schemes drive the same transport '//
+     .    'coefficient, check fb_alfa_channel/fb_alfa_band!')
+        enddo
+      enddo
+
+! csc a windowed measurement must lie inside its actuator band
+      do ifb = 1, nFb
+        if (fb_actuator(ifb).ne.9.or.fb_type(ifb).ne.19) cycle
+        idist1 = fb_dist1(ifb)
+        if (idist1.lt.0.0_R8) idist1 = switch%lfs_sol_width
+        idist2 = fb_dist2(ifb)
+        iband = fb_alfa_band(ifb)
+        if (iband.eq.1) then
+          call xertst(idist1.ge.-switch%bar_width.and.idist2.le.0.0_R8,
+     .     'feedback: fb_type 19 window must be inside the transport '//
+     .     'barrier band [-bar_width, 0] for fb_alfa_band=1')
+        elseif (iband.eq.2) then
+          call xertst(idist1.ge.0.0_R8.and.idist2.gt.idist1.and.
+     .     idist2.le.switch%lfs_sol_width,
+     .     'feedback: fb_type 19 window must lie inside the near SOL '//
+     .     'band [0, lfs_sol_width] for fb_alfa_band=2: set FB_DIST1 '//
+     .     'and FB_DIST2 explicitly, FB_DIST2 <= b2tqna_sol_width')
+        elseif (iband.eq.3) then
+          call xertst(idist1.ge.switch%lfs_sol_width,
+     .     'feedback: fb_type 19 window must start at or beyond '//
+     .     'lfs_sol_width (= b2tqna_sol_width) for fb_alfa_band=3')
+        else
+          write(*,*) 'WARNING: scheme ',ifb,' measures fb_type 19 at '//
+     .     'the OMP but acts on fb_alfa_band=4 (the divertor block), '//
+     .     'where the window has no direct authority'
+        endif
+      enddo
 
       consistent = .true.
       do ifb = 1, nFb
@@ -826,11 +907,9 @@ cxpb size is changed in b2mod_dimensions
         is0 = eb2spcr(iatm)
         do ifbb = ifb+1, nFb
           is00 = eb2spcr(b2espcr(fb_species(ifbb)))
-! csc fb_type 19/29 (lambda of ne/te at OMP) do not act on a species
-!     inventory
-          if ( (fb_type(ifb).ne.19 .and. fb_type(ifb).ne.29)
-     &    .and. (fb_type(ifbb).ne.19 .and. fb_type(ifbb).ne.29) )
-     &   then
+! csc fb_type 19 (a lambda at the OMP) does not act on a species
+!     inventory, so it may share an isonuclear sequence
+          if ( fb_type(ifb).ne.19 .and. fb_type(ifbb).ne.19 ) then
             call xertst(.not.(is0.eq.is00
      &                .and.fb_rescale_option(ifbb).ne.10),
      &                'init_feedback: cannot '//
@@ -840,7 +919,8 @@ cxpb size is changed in b2mod_dimensions
      &         ((fb_type(ifb).eq.1).or.(fb_type(ifb).eq.4).or.
      &          (fb_type(ifb).eq.5).or.(fb_type(ifb).eq.7).or.
      &          (fb_type(ifb).eq.8).or.(fb_type(ifb).eq.17).or.
-     &          (fb_type(ifb).eq.22).or.(fb_type(ifb).eq.27).or.
+     &          (fb_type(ifb).eq.19).or.(fb_type(ifb).eq.22).or.
+     &          (fb_type(ifb).eq.27).or.
      &          (fb_type(ifb).eq.0)) )
      &          call xerrab('init_feedback:'//
      &      ' set of feedbacks cannot be applied multiple times')
@@ -894,8 +974,7 @@ cxpb size is changed in b2mod_dimensions
           if (fb_actuator(ifb).eq.8 .and. .not.valid) then !pump albedo
             valid = fb_ib(ifb).ge.-nsts .and. fb_ib(ifb).le.nbc
           end if
-          if ((fb_actuator(ifb).eq.9 .or.
-     &         fb_actuator(ifb).eq.10) .and. .not.valid) then
+          if (fb_actuator(ifb).eq.9 .and. .not.valid) then
             valid = .true.              ! no boundary condition involved
           end if
           consistent = consistent .and. valid
@@ -1023,8 +1102,9 @@ cxpb size is changed in b2mod_dimensions
 *   ..local variables
       integer :: ifb, iFc, iFc1, iFc2, iCv, iCn, ic1, ic2, is, is_start,
      & is_end, iss, ibc, istra, i, j, k, l, ic, iFs, iatm, imol, iFt
+      integer :: ifield, ichan, iband
       real (kind=R8) :: sna_pump, sna_puff, sna_core
-      real (kind=R8) :: dist1, dist2, sxx, sxy, avd
+      real (kind=R8) :: dist1, dist2, sxx, sxy, avd, val
       integer, save :: ncall = 0
       real (kind=R8) :: sum_e, total_flux, vol_feedback, sum_s,
      & t0, t1, zaf
@@ -1562,13 +1642,16 @@ cxpb size is changed in b2mod_dimensions
               if (fb_current(ifb).eq.0.0_R8)
      &          fb_current(ifb) = fb_target(ifb)
 
-            case (19) ! decay length of ne at OMP in the far SOL
+            case (19) ! decay length of a profile at the OMP (far SOL)
+                      ! fb_field: 1 = ne, 2 = Te, 3 = Ti
+
+              ifield = fb_field(ifb)
 
               if(ncall.eq.0) then
-                write(*,'(a,a,i3)')
+                write(*,'(a,a,i3,a,i3)')
      &           'compute_feedback_type: using ',
-     &           'lambda_ne at OMP for sequence ',
-     &            b2espcr(fb_species(ifb))
+     &           'lambda at OMP for sequence ',
+     &            b2espcr(fb_species(ifb)),' field ',ifield
               endif
 
               dist1 = fb_dist1(ifb)
@@ -1589,12 +1672,19 @@ cxpb size is changed in b2mod_dimensions
                 if (zaf.eq.-999.0_R8) cycle
                 if (zaf.lt.dist1) cycle
                 if (dist2.gt.0.0_R8.and.zaf.gt.dist2) cycle
-                if (dv%ne(iCv).le.0.0_R8) cycle
+                if (ifield.eq.2) then
+                  val = pl%te(iCv)
+                elseif (ifield.eq.3) then
+                  val = pl%ti(iCv)
+                else
+                  val = dv%ne(iCv)
+                endif
+                if (val.le.0.0_R8) cycle
                 l = l + 1
                 sum_e = sum_e + zaf
-                t0 = t0 + log(dv%ne(iCv))
+                t0 = t0 + log(val)
                 t1 = t1 + zaf*zaf
-                sum_s = sum_s + zaf*log(dv%ne(iCv))
+                sum_s = sum_s + zaf*log(val)
               enddo
 
               if (l.ge.2) then
@@ -1610,9 +1700,9 @@ cxpb size is changed in b2mod_dimensions
               else
                 fb_current(ifb) = fb_target(ifb)
               endif
-              if(ncall.eq.0) write(*,'(a,i3,a,i3,3g15.6)')
-     &          'fb_type 19: scheme ',ifb,' cells ',l,dist1,dist2,
-     &          fb_current(ifb)
+              if(ncall.eq.0) write(*,'(a,i3,a,i3,a,i4,3g15.6)')
+     &          'fb_type 19: scheme ',ifb,' field ',ifield,' cells ',l,
+     &          dist1,dist2,fb_current(ifb)
 
             case (20) !  neutral pressure in PFR
 
@@ -1995,58 +2085,6 @@ cxpb size is changed in b2mod_dimensions
                 endif
               enddo
               fb_current(ifb) = fb_current(ifb)/vol_feedback
-            case (29) ! decay length of Te at OMP in the far SOL
-
-              if(ncall.eq.0) then
-                write(*,'(a,a,i3)')
-     &           'compute_feedback_type: using ',
-     &           'lambda_te at OMP for sequence ',
-     &            b2espcr(fb_species(ifb))
-              endif
-
-              dist1 = fb_dist1(ifb)
-              if (dist1.lt.0.0_R8) dist1 = switch%lfs_sol_width
-              dist2 = fb_dist2(ifb)
-              l = 0
-              sum_e = 0.0_R8
-              t0 = 0.0_R8
-              t1 = 0.0_R8
-              sum_s = 0.0_R8
-              do ic = 1, nomp
-                iCv = omp(ic)
-                if (iCv.gt.mpg%nCi) cycle
-                if (mpg%cvReg(iCv).eq.0) cycle
-                iFt = mpg%cvFt(iCv)
-                if (iFt.le.0) cycle
-                zaf = ft_ds_omp(iFt)
-                if (zaf.eq.-999.0_R8) cycle
-                if (zaf.lt.dist1) cycle
-                if (dist2.gt.0.0_R8.and.zaf.gt.dist2) cycle
-                if (pl%te(iCv).le.0.0_R8) cycle
-                l = l + 1
-                sum_e = sum_e + zaf
-                t0 = t0 + log(pl%te(iCv))
-                t1 = t1 + zaf*zaf
-                sum_s = sum_s + zaf*log(pl%te(iCv))
-              enddo
-
-              if (l.ge.2) then
-                avd = sum_e/real(l,kind=R8)
-                sxx = t1 - sum_e*avd
-                sxy = sum_s - t0*avd
-              else
-                sxx = 0.0_R8
-                sxy = 0.0_R8
-              endif
-              if (sxx.gt.0.0_R8.and.sxy.lt.-1.0e-3_R8*sxx) then
-                fb_current(ifb) = -sxx/sxy
-              else
-                fb_current(ifb) = fb_target(ifb)
-              endif
-              if(ncall.eq.0) write(*,'(a,i3,a,i3,3g15.6)')
-     &          'fb_type 29: scheme ',ifb,' cells ',l,dist1,dist2,
-     &          fb_current(ifb)
-
             case default
                write(*,*) 'fb_type not coded ',
      &              fb_type(ifb)
@@ -2757,16 +2795,24 @@ cxpb size is changed in b2mod_dimensions
                 endif
               endif
 
-            case (9) ! anomalous particle diffusivity in far SOL
+            case (9) ! anomalous transport coefficient multiplier
+                      ! fb_alfa_channel: 1=na 2=te 3=ti 4=vsa
+                      ! fb_alfa_band: 1=alfa1 2=alfa2 3=alfa3 4=alfa4
+                      ! only the selected channel is written
+
+              ichan = fb_alfa_channel(ifb)
+              iband = fb_alfa_band(ifb)
 
               if(ncall.eq.0) then
-                write(*,'(a,i3)')
-     &           'compute_feedback_actuator: na_alfa3, scheme ',ifb
+                write(*,'(a,i3,a,i3,a,i3)')
+     &           'compute_feedback_actuator: transport coeff, scheme ',
+     &           ifb,' channel ',ichan,' band ',iband
                 if (saved_fb_actuator(ifb).le.0.0_R8) then
-                  saved_fb_actuator(ifb) = switch%na_alfa3
+                  saved_fb_actuator(ifb) =
+     &             fb_get_alfa(switch, ichan, iband)
                   write(*,'(a,i3,a,g15.6)')
-     &             'initial na_alfa3, scheme ',ifb,' = ',
-     &              saved_fb_actuator(ifb)
+     &             'initial transport coeff multiplier, scheme ',
+     &              ifb,' = ',saved_fb_actuator(ifb)
                 endif
               endif
 
@@ -2796,48 +2842,8 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
               saved_fb_actuator(ifb) =
      &         max(0.0_R8,saved_fb_actuator(ifb))
 
-              switch%na_alfa3 = saved_fb_actuator(ifb)
-
-            case (10) ! anomalous electron heat diffusivity in far SOL
-
-              if(ncall.eq.0) then
-                write(*,'(a,i3)')
-     &           'compute_feedback_actuator: te_alfa3, scheme ',ifb
-                if (saved_fb_actuator(ifb).le.0.0_R8) then
-                  saved_fb_actuator(ifb) = switch%te_alfa3
-                  write(*,'(a,i3,a,g15.6)')
-     &             'initial te_alfa3, scheme ',ifb,' = ',
-     &              saved_fb_actuator(ifb)
-                endif
-              endif
-
-              if (fb_rescale_option(ifb).eq.4 .or.
-     &            fb_rescale_option(ifb).eq.5 .or.
-     &            fb_rescale_option(ifb).eq.8) then
-                saved_fb_actuator(ifb) =
-     &           saved_fb_actuator(ifb) + fb_rescale(ifb)
-              elseif (fb_rescale_option(ifb).eq.6 .or.
-     &                fb_rescale_option(ifb).eq.9 .or.
-     &                fb_rescale_option(ifb).eq.10) then
-                saved_fb_actuator(ifb) = fb_rescale(ifb)
-              else
-c   plant: lambda**2 = chi*tau with tau taken from the present
-c   state => chi_target = chi_now*rescale**2; substitution on the
-c   current imbalance, cf. actuator 8 (puff+core)/pump
-                saved_fb_actuator(ifb) =
-     &           saved_fb_actuator(ifb)*fb_rescale(ifb)**2
-              end if
-
-              if (fb_puff_min(ifb).ge.0.0_R8)
-     >         saved_fb_actuator(ifb) =
-     &          max(fb_puff_min(ifb),saved_fb_actuator(ifb))
-              if (fb_puff_max(ifb).gt.0.0_R8)
-     >         saved_fb_actuator(ifb) =
-     &          min(fb_puff_max(ifb),saved_fb_actuator(ifb))
-              saved_fb_actuator(ifb) =
-     &         max(0.0_R8,saved_fb_actuator(ifb))
-
-              switch%te_alfa3 = saved_fb_actuator(ifb)
+              call fb_set_alfa(switch, ichan, iband,
+     &                         saved_fb_actuator(ifb))
 
             case default
               write(*,*) 'fb_actuator not coded ',
@@ -2848,8 +2854,7 @@ c   current imbalance, cf. actuator 8 (puff+core)/pump
             if (fb_actuator(ifb).eq.1 .or.
      &          fb_actuator(ifb).eq.3 .or.
      &          fb_actuator(ifb).eq.8 .or.
-     &          fb_actuator(ifb).eq.9 .or.
-     &          fb_actuator(ifb).eq.10)
+     &          fb_actuator(ifb).eq.9)
      >        write(*,'(a,1p,i3,g15.6)') 'feedback_actuator ',
      &         b2espcr(fb_species(ifb)), saved_fb_actuator(ifb)
 
@@ -2921,6 +2926,133 @@ c   current imbalance, cf. actuator 8 (puff+core)/pump
 
       return
       end subroutine do_volumes
+
+***********************************************************************
+
+      integer function fb_alfa_code(ifb)
+      implicit none
+      integer, intent (in) :: ifb
+      integer :: ic, ib
+! csc (channel, band) pair of a transport feedback scheme; both are
+!     mandatory for fb_actuator 9 and are validated in init_feedback
+      ic = fb_alfa_channel(ifb)
+      ib = fb_alfa_band(ifb)
+      fb_alfa_code = 10*ic + ib
+      return
+      end function fb_alfa_code
+
+      real (kind=R8) function fb_get_alfa (switch, ichan, iband)
+      implicit none
+      type (switches), intent (in) :: switch
+      integer, intent (in) :: ichan, iband
+      integer :: ic, ib
+      ic = ichan
+      ib = iband
+      select case (ic)
+      case (1)
+        select case (ib)
+        case (1)
+          fb_get_alfa = switch%na_alfa1
+        case (2)
+          fb_get_alfa = switch%na_alfa2
+        case (3)
+          fb_get_alfa = switch%na_alfa3
+        case default
+          fb_get_alfa = switch%na_alfa4
+        end select
+      case (2)
+        select case (ib)
+        case (1)
+          fb_get_alfa = switch%te_alfa1
+        case (2)
+          fb_get_alfa = switch%te_alfa2
+        case (3)
+          fb_get_alfa = switch%te_alfa3
+        case default
+          fb_get_alfa = switch%te_alfa4
+        end select
+      case (3)
+        select case (ib)
+        case (1)
+          fb_get_alfa = switch%ti_alfa1
+        case (2)
+          fb_get_alfa = switch%ti_alfa2
+        case (3)
+          fb_get_alfa = switch%ti_alfa3
+        case default
+          fb_get_alfa = switch%ti_alfa4
+        end select
+      case default
+        select case (ib)
+        case (1)
+          fb_get_alfa = switch%vsa_alfa1
+        case (2)
+          fb_get_alfa = switch%vsa_alfa2
+        case (3)
+          fb_get_alfa = switch%vsa_alfa3
+        case default
+          fb_get_alfa = switch%vsa_alfa4
+        end select
+      end select
+      return
+      end function fb_get_alfa
+
+      subroutine fb_set_alfa (switch, ichan, iband, val)
+      implicit none
+      type (switches), intent (inout) :: switch
+      integer, intent (in) :: ichan, iband
+      real (kind=R8), intent (in) :: val
+      integer :: ic, ib
+      ic = ichan
+      ib = iband
+      select case (ic)
+      case (1)
+        select case (ib)
+        case (1)
+          switch%na_alfa1 = val
+        case (2)
+          switch%na_alfa2 = val
+        case (3)
+          switch%na_alfa3 = val
+        case default
+          switch%na_alfa4 = val
+        end select
+      case (2)
+        select case (ib)
+        case (1)
+          switch%te_alfa1 = val
+        case (2)
+          switch%te_alfa2 = val
+        case (3)
+          switch%te_alfa3 = val
+        case default
+          switch%te_alfa4 = val
+        end select
+      case (3)
+        select case (ib)
+        case (1)
+          switch%ti_alfa1 = val
+        case (2)
+          switch%ti_alfa2 = val
+        case (3)
+          switch%ti_alfa3 = val
+        case default
+          switch%ti_alfa4 = val
+        end select
+      case default
+        select case (ib)
+        case (1)
+          switch%vsa_alfa1 = val
+        case (2)
+          switch%vsa_alfa2 = val
+        case (3)
+          switch%vsa_alfa3 = val
+        case default
+          switch%vsa_alfa4 = val
+        end select
+      end select
+      return
+      end subroutine fb_set_alfa
 
 ***********************************************************************
 
@@ -3020,6 +3152,12 @@ c   current imbalance, cf. actuator 8 (puff+core)/pump
      .       'FB_IB =  ',(fb_ib(ifb),',',ifb=1,nFb)
       write(iout,'(1x,a,(1x,T14,10(i5,a1)))')
      .       'FB_SPECIES =  ',(fb_species(ifb),',',ifb=1,nFb)
+      write(iout,'(1x,a,(1x,T14,10(i5,a1)))')
+     .       'FB_FIELD =  ',(fb_field(ifb),',',ifb=1,nFb)
+      write(iout,'(1x,a,(1x,T24,10(i5,a1)))')
+     .       'FB_ALFA_BAND =  ',(fb_alfa_band(ifb),',',ifb=1,nFb)
+      write(iout,'(1x,a,(1x,T27,10(i5,a1)))')
+     .       'FB_ALFA_CHANNEL =  ',(fb_alfa_channel(ifb),',',ifb=1,nFb)
       write (iout,'(1x,a,(1x,T14,10(es10.2,a1)))')
      .       'FB_ALPHA=',(fb_alpha(ifb),',',ifb=1,nFb)
       write (iout,'(1x,a,(1x,T14,10(es10.2,a1)))')
