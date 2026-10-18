@@ -797,9 +797,11 @@ cdpc
             vla0(iCv,1,is) = vla0(iCv,1,is)*switch%vla_alfa2
           enddo
           hce0(iCv) = hce0(iCv)*switch%te_alfa2
-        elseif((ft_ds_omp(iFt).gt.switch%lfs_sol_width .and.            ! outer SOL LFS
+        elseif((ft_ds_omp(iFt).gt.switch%lfs_sol_width  .and.           ! outer SOL LFS
+     &          ft_ds_omp(iFt).le.switch%lfs_sol_width2 .and.
      &          ft_ds_omp(iFt).gt.0.0_R8) .or.
-     &         (ft_ds_imp(iFt).gt.switch%hfs_sol_width .and.            ! outer SOL HFS
+     &         (ft_ds_imp(iFt).gt.switch%hfs_sol_width  .and.           ! outer SOL HFS
+     &          ft_ds_imp(iFt).le.switch%hfs_sol_width2 .and.
      &          ft_ds_imp(iFt).gt.0.0_R8)) then
 
           do is=1,ns-1
@@ -810,16 +812,29 @@ cdpc
             vla0(iCv,1,is) = vla0(iCv,1,is)*switch%vla_alfa3
           enddo
           hce0(iCv) = hce0(iCv)*switch%te_alfa3
+        elseif((ft_ds_omp(iFt).gt.switch%lfs_sol_width2 .and.           ! outer SOL LFS
+     &          ft_ds_omp(iFt).gt.0.0_R8) .or.
+     &         (ft_ds_imp(iFt).gt.switch%hfs_sol_width2  .and.          ! outer SOL HFS
+     &          ft_ds_imp(iFt).gt.0.0_R8)) then
+
+          do is=1,ns-1
+            if (is_neutral(is)) cycle
+            dna0(iCv,is) = dna0(iCv,is)*switch%na_alfa5
+            vsa0(iCv,is) = vsa0(iCv,is)*switch%vsa_alfa5
+            hcib(iCv,is) = hcib(iCv,is)*switch%ti_alfa5
+            vla0(iCv,1,is) = vla0(iCv,1,is)*switch%vla_alfa5
+          enddo
+          hce0(iCv) = hce0(iCv)*switch%te_alfa5
         elseif (ft_ds_omp(iFt).eq.-999.0_R8 .and.                       ! assume that only far SOL is left
      &    ft_ds_imp(iFt).eq.-999.0_R8) then
           do is=1,ns-1
             if (is_neutral(is)) cycle
-            dna0(iCv,is) = dna0(iCv,is)*switch%na_alfa3
-            vsa0(iCv,is) = vsa0(iCv,is)*switch%vsa_alfa3
-            hcib(iCv,is) = hcib(iCv,is)*switch%ti_alfa3
-            vla0(iCv,1,is) = vla0(iCv,1,is)*switch%vla_alfa3
+            dna0(iCv,is) = dna0(iCv,is)*switch%na_alfa5
+            vsa0(iCv,is) = vsa0(iCv,is)*switch%vsa_alfa5
+            hcib(iCv,is) = hcib(iCv,is)*switch%ti_alfa5
+            vla0(iCv,1,is) = vla0(iCv,1,is)*switch%vla_alfa5
           enddo
-          hce0(iCv) = hce0(iCv)*switch%te_alfa3
+          hce0(iCv) = hce0(iCv)*switch%te_alfa5
         else
           write(*, '(a,1i6,1i4,2es15.6,a)') 'b2tqna: iCv,iFt,ds_o,imp=',
      &     iCv,iFt,ft_ds_omp(iFt),ft_ds_imp(iFt),' was not detected!'

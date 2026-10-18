@@ -465,11 +465,12 @@ c b2tqna
       real (kind=R8) :: b2tqna_cfvma
       real (kind=R8) :: bar_width, sig_bar_width, sig_sol_width
       real (kind=R8) :: sol_width, lfs_sol_width, hfs_sol_width,
-     *  na_alfa1, na_alfa2, na_alfa3, na_alfa4,
-     *  te_alfa1, te_alfa2, te_alfa3, te_alfa4,
-     *  ti_alfa1, ti_alfa2, ti_alfa3, ti_alfa4,
-     *  vsa_alfa1, vsa_alfa2, vsa_alfa3, vsa_alfa4,
-     *  vla_alfa1, vla_alfa2, vla_alfa3, vla_alfa4,
+     *  sol_width2, lfs_sol_width2, hfs_sol_width2,
+     *  na_alfa1, na_alfa2, na_alfa3, na_alfa4, na_alfa5,
+     *  te_alfa1, te_alfa2, te_alfa3, te_alfa4, te_alfa5,
+     *  ti_alfa1, ti_alfa2, ti_alfa3, ti_alfa4, ti_alfa5,
+     *  vsa_alfa1, vsa_alfa2, vsa_alfa3, vsa_alfa4, vsa_alfa5,
+     *  vla_alfa1, vla_alfa2, vla_alfa3, vla_alfa4, vla_alfa5,
      *  sig_alfa1, sig_alfa2
       integer :: b2tqna_new_df0
       integer :: b2tqna_ixref
@@ -1122,28 +1123,34 @@ c b2tqna
       s % b2tqna_limit_coeff = 0
       s % bar_width = 0.0_R8
       s % sol_width = 0.0_R8
+      s % sol_width2 = 0.0_R8
       s % sig_bar_width = 0.0_R8
       s % sig_sol_width = 0.0_R8
       s % na_alfa1 = 1.0_R8
       s % na_alfa2 = 1.0_R8
       s % na_alfa3 = 1.0_R8
       s % na_alfa4 = 0.0_R8
+      s % na_alfa5 = 0.0_R8
       s % te_alfa1 = 1.0_R8
       s % te_alfa2 = 1.0_R8
       s % te_alfa3 = 1.0_R8
       s % te_alfa4 = 0.0_R8
+      s % te_alfa5 = 0.0_R8
       s % ti_alfa1 = 1.0_R8
       s % ti_alfa2 = 1.0_R8
       s % ti_alfa3 = 1.0_R8
       s % ti_alfa4 = 0.0_R8
+      s % ti_alfa5 = 0.0_R8
       s % vsa_alfa1 = 1.0_R8
       s % vsa_alfa2 = 1.0_R8
       s % vsa_alfa3 = 1.0_R8
       s % vsa_alfa4 = 0.0_R8
+      s % vsa_alfa5 = 0.0_R8
       s % vla_alfa1 = 1.0_R8
       s % vla_alfa2 = 1.0_R8
       s % vla_alfa3 = 1.0_R8
       s % vla_alfa4 = 0.0_R8
+      s % vla_alfa5 = 0.0_R8
       s % sig_alfa1 = 1.0_R8
       s % sig_alfa2 = 1.0_R8
 
@@ -1829,11 +1836,15 @@ c b2tqna
       call ipgetr ('b2tqna_te_alfa4', s % te_alfa4)
       call xertst (0.0_R8.le.s%te_alfa4,
      & 'faulty argument b2tqna_te_alfa4')
+      call ipgetr ('b2tqna_te_alfa5', s % te_alfa5)
+      if (s % te_alfa5 .le. 0.0_R8) 
+     &      s % te_alfa5 = s % te_alfa3
 
       s%ti_alfa1 = s%te_alfa1
       s%ti_alfa2 = s%te_alfa2
       s%ti_alfa3 = s%te_alfa3
       s%ti_alfa4 = s%te_alfa4
+      s%ti_alfa5 = s%te_alfa5
       call ipgetr ('b2tqna_ti_alfa1', s % ti_alfa1)
       call xertst (0.0_R8.le.s%ti_alfa1,
      & 'faulty argument b2tqna_ti_alfa1')
@@ -1846,6 +1857,9 @@ c b2tqna
       call ipgetr ('b2tqna_ti_alfa4', s % ti_alfa4)
       call xertst (0.0_R8.le.s%ti_alfa4,
      & 'faulty argument b2tqna_ti_alfa4')
+      call ipgetr ('b2tqna_ti_alfa5', s % ti_alfa5)
+      if (s % ti_alfa5 .le. 0.0_R8) 
+     &      s % ti_alfa5 = s % ti_alfa3
 
       call ipgetr ('b2tqna_na_alfa1', s % na_alfa1)
       call xertst (0.0_R8.le.s%na_alfa1,
@@ -1859,11 +1873,15 @@ c b2tqna
       call ipgetr ('b2tqna_na_alfa4', s % na_alfa4)
       call xertst (0.0_R8.le.s%na_alfa4,
      & 'faulty argument b2tqna_na_alfa4')
+      call ipgetr ('b2tqna_na_alfa5', s % na_alfa5)
+      if (s % na_alfa5 .le. 0.0_R8) 
+     &      s % na_alfa5 = s % na_alfa3
 
       s%vsa_alfa1 = s%na_alfa1
       s%vsa_alfa2 = s%na_alfa2
       s%vsa_alfa3 = s%na_alfa3
       s%vsa_alfa4 = s%na_alfa4
+      s%vsa_alfa5 = s%na_alfa5
       call ipgetr ('b2tqna_vsa_alfa1', s % vsa_alfa1)
       call xertst (0.0_R8.le.s%vsa_alfa1,
      & 'faulty argument b2tqna_vsa_alfa1')
@@ -1876,11 +1894,17 @@ c b2tqna
       call ipgetr ('b2tqna_vsa_alfa4', s % vsa_alfa4)
       call xertst (0.0_R8.le.s%vsa_alfa4,
      & 'faulty argument b2tqna_vsa_alfa4')
+      call ipgetr ('b2tqna_vsa_alfa5', s % vsa_alfa5)
+      if (s % vsa_alfa5 .le. 0.0_R8) 
+     &      s % vsa_alfa5 = s % vsa_alfa3
 
       call ipgetr ('b2tqna_vla_alfa1', s % vla_alfa1)
       call ipgetr ('b2tqna_vla_alfa2', s % vla_alfa2)
       call ipgetr ('b2tqna_vla_alfa3', s % vla_alfa3)
       call ipgetr ('b2tqna_vla_alfa4', s % vla_alfa4)
+      call ipgetr ('b2tqna_vla_alfa5', s % vla_alfa5)
+      if (s % vla_alfa5 .le. 0.0_R8) 
+     &      s % vla_alfa5 = s % vla_alfa3
 
       call ipgetr ('b2tqna_sig_alfa1', s % sig_alfa1)
       call xertst (0.0_R8.le.s%sig_alfa1,
@@ -1901,6 +1925,9 @@ c b2tqna
       s%lfs_sol_width = s%sol_width
       s%hfs_sol_width = s%sol_width
       s%sig_sol_width = s%sol_width
+      s%sol_width2 = s%sol_width
+      s%lfs_sol_width2 = s%sol_width2
+      s%hfs_sol_width2 = s%sol_width2
       call ipgetr ('b2tqna_hfs_sol_width', s % hfs_sol_width)
       call xertst (0.0_R8.le.s%hfs_sol_width,
      & 'faulty argument b2tqna_hfs_sol_width')
@@ -1910,6 +1937,17 @@ c b2tqna
       call ipgetr ('b2tqna_sig_sol_width', s % sig_sol_width)
       call xertst (0.0_R8.le.s%sig_sol_width,
      & 'faulty argument b2tqna_sig_sol_width')
+      call ipgetr ('b2tqna_sol_width2', s % sol_width2)
+      call xertst (0.0_R8.le.s%sol_width2,
+     & 'faulty argument b2tqna_sol_width2')
+      s%lfs_sol_width2 = s%sol_width2
+      s%hfs_sol_width2 = s%sol_width2
+      call ipgetr ('b2tqna_hfs_sol_width2', s % hfs_sol_width2)
+      call xertst (0.0_R8.le.s%hfs_sol_width2,
+     & 'faulty argument b2tqna_hfs_sol_width2')
+      call ipgetr ('b2tqna_lfs_sol_width2', s % lfs_sol_width2)
+      call xertst (0.0_R8.le.s%lfs_sol_width2,
+     & 'faulty argument b2tqna_lfs_sol_width2')
 
 c fch anomalous
       call ipgeti ('b2tanml_anml_all_ions', s % anml_all_ions)
