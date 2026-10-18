@@ -24,7 +24,8 @@
 #ifndef SOLPS4_3
       use eirmod_wneutrals
      & , only : wldna, wldra, wldpa, wldnm, wldrm, wldpm,
-     &          ewldrp_res, ewldt_res
+     &          ewldrp_res, ewldt_res,
+     &          eirpump, eirspta, eirsptm
       use eirmod_eirbra
      & , only : fnmti_B2
 #else
@@ -804,12 +805,15 @@ cxpb size is changed in b2mod_dimensions
         call xertst(0.le.fb_actuator(iFb),
      .   'faulty parameter fb_actuator!')
         call xertst( (fb_actuator(iFb).ne.8 .and.
+     .   fb_actuator(iFb).ne.11 .and.
      .   ((0.lt.fb_ib(iFb).and.fb_ib(iFb).le.nbc).or.
      .    fb_ib(iFb).eq.(-1-DEF_NSTS))) .or.
      .   (fb_actuator(iFb).eq.8.and.
      .    ((abs(fb_ib(iFb)).le.nsts.and.switch%use_eirene.ne.0).or.
      .     (0.le.fb_ib(iFb).and.fb_ib(iFb).le.nbc.and.
-     .      switch%use_eirene.eq.0))),
+     .      switch%use_eirene.eq.0))) .or.
+     .   (fb_actuator(iFb).eq.11.and.abs(fb_ib(iFb)).le.nsts.and.
+     .    switch%use_eirene.ne.0),
      .   'faulty parameter fb_ib!')
         call xertst(0.le.fb_istra(iFb).and.fb_istra(iFb).le.nstrai,
      .   'faulty parameter fb_istra!')
@@ -909,7 +913,11 @@ cxpb size is changed in b2mod_dimensions
           is00 = eb2spcr(b2espcr(fb_species(ifbb)))
 ! csc fb_type 19 (a lambda at the OMP) does not act on a species
 !     inventory, so it may share an isonuclear sequence
-          if ( fb_type(ifb).ne.19 .and. fb_type(ifbb).ne.19 ) then
+! csc the same holds for fb_actuator 11 (chemical sputtering yield of
+!     an Eirene surface), which is a surface property, not an inventory
+          if ( fb_actuator(ifb).ne.11 .and.
+     &         fb_actuator(ifbb).ne.11 .and.
+     &         fb_type(ifb).ne.19 .and. fb_type(ifbb).ne.19 ) then
             call xertst(.not.(is0.eq.is00
      &                .and.fb_rescale_option(ifbb).ne.10),
      &                'init_feedback: cannot '//
@@ -975,6 +983,9 @@ cxpb size is changed in b2mod_dimensions
             valid = fb_ib(ifb).ge.-nsts .and. fb_ib(ifb).le.nbc
           end if
           if (fb_actuator(ifb).eq.9 .and. .not.valid) then
+            valid = .true.              ! no boundary condition involved
+          end if
+          if (fb_actuator(ifb).eq.11 .and. .not.valid) then !chemical sputtering yield
             valid = .true.              ! no boundary condition involved
           end if
           consistent = consistent .and. valid
@@ -1104,6 +1115,7 @@ cxpb size is changed in b2mod_dimensions
      & is_end, iss, ibc, istra, i, j, k, l, ic, iFs, iatm, imol, iFt
       integer :: ifield, ichan, iband
       real (kind=R8) :: sna_pump, sna_puff, sna_core
+      real (kind=R8) :: sna_sput, sna_abs
       real (kind=R8) :: dist1, dist2, sxx, sxy, avd, val
       integer, save :: ncall = 0
       real (kind=R8) :: sum_e, total_flux, vol_feedback, sum_s,
@@ -2845,6 +2857,84 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
               call fb_set_alfa(switch, ichan, iband,
      &                         saved_fb_actuator(ifb))
 
+            case (11) ! Eirene chemical sputtering yield (RECYCC)
+                      ! fb_ib = 0: all surfaces
+                      ! fb_ib = +/-N: non-default standard surface number N
+                      ! the sign of fb_ib carries no species information
+
+              if(ncall.eq.0) then
+                if (fb_ib(ifb).eq.0) then
+                  write(*,'(a,a)')
+     &             'compute_feedback_actuator: using ',
+     &             'Eirene chemical sputtering yield on all surfaces'
+                else
+                  write(*,'(a,a,i3)')
+     &             'compute_feedback_actuator: using ',
+     &             'Eirene chemical sputtering yield at non-default '//
+     &             'standard surface number ',
+     &              abs(fb_ib(ifb))
+                endif
+              endif
+
+#ifdef B25_EIRENE
+              if (mod(ncall,eirene_mod).eq.0 .and. ncall.gt.0) then
+! csc the yield is read from the Eirene surface model (input.dat) when the
+!     scheme starts, so that the input.dat value is the starting point
+                if (saved_fb_actuator(ifb).le.0.0_R8) then
+                  call eirene_recycc_value(fb_ib(ifb), t0)
+                  if (t0.gt.0.0_R8) then
+                    saved_fb_actuator(ifb) = t0
+                    write(*,'(a,i3,a,g15.6)')
+     &               'compute_feedback_actuator: scheme ',ifb,
+     &               ', initial chemical sputtering yield = ',t0
+                  else
+                    write(*,*) 'Warning!  ','no chemical sputtering ',
+     &               'model found on the surface(s) selected by FB_IB(',
+     &                ifb,'); the scheme is inactive'
+                  endif
+                endif
+
+                if (saved_fb_actuator(ifb).gt.0.0_R8) then
+                  if (fb_rescale_option(ifb).lt.4 .or.
+     &                fb_rescale_option(ifb).eq.7) then
+! csc carbon balance closure, mirroring the (puff+core)/pump
+!     substitution of actuator 8: the yield is a SOURCE coefficient,
+!     so the balance sna_sput + sna_core = sna_abs (sputtered plus
+!     core influx equals all absorption, cf. b2stbr.F) is solved for
+!     it, giving (sna_abs - sna_core)/sna_sput. The measurement is
+!     then approached with fb_rescale, not 1/fb_rescale
+                    call calc_chem_sput_balance(switch, ns, mpg, nCv,
+     &               dv, b2espcr(fb_species(ifb)), sna_sput, sna_abs,
+     &               sna_core)
+                    if (sna_sput.gt.0.0_R8 .and.
+     &                  sna_abs - sna_core.gt.0.0_R8) then
+                      saved_fb_actuator(ifb) =
+     &                 saved_fb_actuator(ifb)*fb_rescale(ifb)*
+     &                 (sna_abs - sna_core)/sna_sput
+                    else
+                      saved_fb_actuator(ifb) =
+     &                 saved_fb_actuator(ifb)*fb_rescale(ifb)
+                      write(*,*) 'Warning!  ',
+     &                 'no carbon balance for FB_IB(', ifb,
+     &                 '); the yield is rescaled by fb_rescale only'
+                    endif
+                  else
+                    saved_fb_actuator(ifb) = fb_rescale(ifb)
+                  end if
+
+                  if (fb_puff_min(ifb).ge.0.0_R8)
+     >             saved_fb_actuator(ifb) =
+     &              max(fb_puff_min(ifb),saved_fb_actuator(ifb))
+                  if (fb_puff_max(ifb).gt.0.0_R8)
+     >             saved_fb_actuator(ifb) =
+     &              min(fb_puff_max(ifb),saved_fb_actuator(ifb))
+
+                  call eirene_recycc_update(saved_fb_actuator(ifb),
+     &                                      fb_ib(ifb))
+                endif
+              endif
+#endif
+
             case default
               write(*,*) 'fb_actuator not coded ',
      &          fb_type(ifb)
@@ -2854,7 +2944,8 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
             if (fb_actuator(ifb).eq.1 .or.
      &          fb_actuator(ifb).eq.3 .or.
      &          fb_actuator(ifb).eq.8 .or.
-     &          fb_actuator(ifb).eq.9)
+     &          fb_actuator(ifb).eq.9 .or.
+     &          fb_actuator(ifb).eq.11)
      >        write(*,'(a,1p,i3,g15.6)') 'feedback_actuator ',
      &         b2espcr(fb_species(ifb)), saved_fb_actuator(ifb)
 
@@ -2862,7 +2953,7 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
 
           feedback_namelist_used = feedback_namelist_used .or.
      &     fb_actuator(ifb).eq.1 .or. fb_actuator(ifb).eq.3 .or.
-     &     fb_actuator(ifb).eq.8
+     &     fb_actuator(ifb).eq.8 .or. fb_actuator(ifb).eq.11
 
           if (fb_current_prev(ifb).gt.0.0_R8) then
             saved_fb_prev(ifb) = fb_current_prev(ifb)
@@ -3364,6 +3455,77 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
       return
       end subroutine calc_puff_pump
 
+      subroutine calc_chem_sput_balance(switch, ns, mpg, nCv, dv,
+     & ispecies, sna_sput, sna_abs, sna_core)
+#ifndef SOLPS4_3
+      use eirmod_wneutrals
+     & , only : eirpump, eirspta, eirsptm
+      use eirmod_comusr
+     & , only : lkindp
+#else
+      use eirdiag             ! IGNORE
+      use comusr              ! IGNORE
+     & , only : lkindp
+#endif
+      use b2mod_neutrals_namelist
+      use b2mod_switches
+      implicit none
+
+      type (switches), intent (in) :: switch
+      type (mapping), intent (in) :: mpg
+      type (B2Derivatives), intent (in) :: dv
+      integer, intent(in) :: ns, nCv, ispecies
+      real (kind=R8), intent(out) :: sna_sput, sna_abs, sna_core
+      integer :: im, ip, is, k, iFc, iCv, iCv1
+
+! csc total sputtered, total absorbed and core boundary flux of the
+!     isonuclear sequence ispecies, summed over all Eirene surfaces,
+!     exactly as the neutral balance of b2stbr.F does it:
+!       eirspta/eirsptm : sputtered flux of each atom/molecule species
+!       eirpump         : pump tally SPUMP, i.e. ALL absorption
+!       sna_core        : net flux through the core boundary, positive
+!                         into the edge (same convention as b2stbr.F,
+!                         where the balance reads
+!                         puff + core + sputt - pump)
+!     The carbon inventory of the edge is stationary when
+!     sna_sput + sna_core = sna_abs, i.e. the yield, being the source
+!     coefficient, is to be rescaled by (sna_abs - sna_core)/sna_sput.
+
+      sna_sput = eirspta(ispecies)
+      sna_abs  = eirpump(ispecies)
+
+      do im = 1, nnmoli
+        if (mlcmp(ispecies,im).gt.0) then
+          sna_sput = sna_sput + mlcmp(ispecies,im)*eirsptm(im)
+          sna_abs  = sna_abs  + mlcmp(ispecies,im)*eirpump(nnatmi+im)
+        endif
+      end do
+
+      do ip = 1, nnplsi
+        if (latmscl(lkindp(ip)).eq.ispecies)
+     >   sna_abs = sna_abs + eirpump(nnatmi+nnmoli+nnioni+ip)
+      end do
+
+      sna_core = 0.0_R8
+      do is = 0, ns
+        k = b2espcr(is)
+        if (is_neutral(is) .or. k.ne.ispecies) cycle
+        do iCv1 = mpg%nCi+1, nCv
+          iFc = mpg%cvFc(mpg%cvFcP(iCv1,1))
+          iCv = min(mpg%fcCv(iFc,1),mpg%fcCv(iFc,2))
+          if(mpg%cvOnClosedSurface(iCv)) then
+            if (switch%mdf_fnb.ne.0) then
+              sna_core = sna_core + dv%fna_mdf(iFc,1,is)
+            else
+              sna_core = sna_core + dv%fna(iFc,1,is)
+            end if
+          endif
+        enddo
+      enddo
+
+      return
+      end subroutine calc_chem_sput_balance
+
       subroutine eirene_recyct_update(ispecies, factor, ists)
 #ifndef SOLPS4_3
       use eirmod_clgin             ! IGNORE
@@ -3423,6 +3585,81 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
      &   " Check the FB_IB!")
       return
       end subroutine eirene_recyct_update
+
+      subroutine eirene_recycc_value(ists, factor)
+#ifndef SOLPS4_3
+      use eirmod_clgin             ! IGNORE
+#else
+      use clgin                    ! IGNORE
+#endif
+      use b2mod_neutrals_namelist
+      implicit none
+*   ..input arguments (unchanged on exit)
+      integer, intent(in) :: ists           ! non-default standard surface
+                                            ! number (0: any of them)
+*   ..output arguments
+      real (kind=R8), intent(out) :: factor ! present chem. sput. yield,
+                                            ! 0 if no such model is found
+*   ..local variables
+      integer :: l, ispz, ilim, nspz_tot
+
+      factor = 0.0_R8
+      nspz_tot = size(recycc,1)             ! = NSPZ (Eirene species)
+      ilim = nnlimi + abs(ists)
+
+      do l = 1, nnlimi + nsts
+        if (ists.ne.0 .and. l.ne.ilim) cycle
+        if (isput(2,l).le.0) cycle          ! no chemical sputter model
+        do ispz = 1, nspz_tot
+          if (recycc(ispz,l).gt.0.0_R8) then
+            factor = recycc(ispz,l)
+            return
+          endif
+        enddo
+      enddo
+
+      return
+      end subroutine eirene_recycc_value
+
+      subroutine eirene_recycc_update(factor, ists)
+#ifndef SOLPS4_3
+      use eirmod_clgin             ! IGNORE
+#else
+      use clgin                    ! IGNORE
+#endif
+      use b2mod_neutrals_namelist
+      implicit none
+*   ..input arguments (unchanged on exit)
+      integer, intent(in) :: ists           ! non-default standard surface
+                                            ! number (0: all of them)
+      real (kind=R8), intent(in) :: factor  ! chemical sputtering yield
+*   ..local variables
+      integer :: l, ispz, ilim, nspz_tot
+      logical :: is_yield_found
+
+! csc RECYCC is a property of the surface: the surface model
+!     (SURFMOD_.../REFCUR) copies one value to all incident species.
+!     Hence the whole species block of the selected surface is set here,
+!     and the sign of ists carries no species information (unlike in
+!     eirene_recyct_update, where it selects the isonuclear sequence).
+
+      is_yield_found = .false.
+      nspz_tot = size(recycc,1)             ! = NSPZ (Eirene species)
+      ilim = nnlimi + abs(ists)
+
+      do l = 1, nnlimi + nsts
+        if (ists.ne.0 .and. l.ne.ilim) cycle
+        do ispz = 1, nspz_tot
+          recycc(ispz,l) = factor
+        enddo
+        is_yield_found = .true.
+      enddo
+
+      call xertst(is_yield_found,
+     &  "feedback: the chemical sputtering yield has not been "//
+     &  "changed anywhere! Check the FB_IB (surface number)")
+      return
+      end subroutine eirene_recycc_update
 #endif
 
       end module b2us_feedback
