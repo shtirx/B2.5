@@ -232,11 +232,11 @@ c*** Truncate to match savefile
         if (iline.gt.0)
      >  write(nput,'(a,i8)') trim(fn_ntrc(ntrc_usr)), iline
       end if
-      if(filedata(ntrc_fbc)) then
-        call b2fbtrcc(iline)
-        if (iline.gt.0)
-     >  write(nput,'(a,i8)') trim(fn_ntrc(ntrc_fbc)), iline
-      end if
+c*** the feedback trace is checked even when its tracing is switched off,
+c*** so that the file is still truncated to the savefile time
+      call b2fbtrcc(iline)
+      if (iline.gt.0)
+     >   write(nput,'(a,i8)') trim(fn_ntrc(ntrc_fbc)), iline
       return
       end subroutine b2trcc
 c======================================================================

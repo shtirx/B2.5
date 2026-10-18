@@ -128,8 +128,8 @@ c-----------------------------------------------------------------------
    93 continue
       rewind(lun)
 
-      if (ex .and. switch%b2mndr_stim .lt. 0.0_R8) then
-c***   Old file exists and restart is requested — check consistency
+      if (ex) then
+c***   Old file exists - check it, then continue at the end of the file
         read(lun, *, err=92) hlp_c, nv, nfb_old, nq_old
         warn_tmp = .false.
 
@@ -175,7 +175,7 @@ c***   Build format strings (already computed for writing)
         end if
 
       else
-c***   New file (or fresh start with stim >= 0)
+c***   New file
 c***   Line 1: version, nFb, nq
         write(lun, '(a,3i8)') '#   ', lv, nfb_tmp, nq_tmp
 
@@ -226,10 +226,11 @@ c
 c-----------------------------------------------------------------------
 c*** - to be called by b2co for locating truncation for savefile
 c-----------------------------------------------------------------------
-      if (.not. filedata(ntrc_fbc)) return
+      iline = -1
       lun = ntrc(ltrc)
       f = fn_ntrc(ltrc)
       call find_file(f, ex)
+      if (.not. ex) return
       open(lun, file=f, err=190)
       rewind(lun)
       iline = 0
