@@ -841,9 +841,9 @@ cxpb size is changed in b2mod_dimensions
      .     'faulty parameter fb_alfa_channel! mandatory for '//
      .     'fb_actuator 9: 1=na 2=te 3=ti 4=vsa')
           call xertst(1.le.fb_alfa_band(iFb).and.
-     .     fb_alfa_band(iFb).le.4,
+     .     fb_alfa_band(iFb).le.5,
      .     'faulty parameter fb_alfa_band! mandatory for '//
-     .     'fb_actuator 9: 1..4 = alfa1..alfa4')
+     .     'fb_actuator 9: 1..4 = alfa1..alfa5')
         endif
         if (fb_actuator(iFb).eq.9) then
           iband = fb_alfa_band(iFb)
@@ -3048,8 +3048,10 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           fb_get_alfa = switch%na_alfa2
         case (3)
           fb_get_alfa = switch%na_alfa3
-        case default
+        case (4)
           fb_get_alfa = switch%na_alfa4
+        case default
+          fb_get_alfa = switch%na_alfa5
         end select
       case (2)
         select case (ib)
@@ -3059,8 +3061,10 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           fb_get_alfa = switch%te_alfa2
         case (3)
           fb_get_alfa = switch%te_alfa3
-        case default
+        case (4)
           fb_get_alfa = switch%te_alfa4
+        case default
+          fb_get_alfa = switch%te_alfa5
         end select
       case (3)
         select case (ib)
@@ -3070,8 +3074,10 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           fb_get_alfa = switch%ti_alfa2
         case (3)
           fb_get_alfa = switch%ti_alfa3
-        case default
+        case (4)
           fb_get_alfa = switch%ti_alfa4
+        case default
+          fb_get_alfa = switch%ti_alfa5
         end select
       case default
         select case (ib)
@@ -3081,8 +3087,10 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           fb_get_alfa = switch%vsa_alfa2
         case (3)
           fb_get_alfa = switch%vsa_alfa3
-        case default
+        case (4)
           fb_get_alfa = switch%vsa_alfa4
+        case default
+          fb_get_alfa = switch%vsa_alfa5
         end select
       end select
       return
@@ -3105,8 +3113,10 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           switch%na_alfa2 = val
         case (3)
           switch%na_alfa3 = val
-        case default
+        case (4)
           switch%na_alfa4 = val
+        case default
+          switch%na_alfa5 = val
         end select
       case (2)
         select case (ib)
@@ -3116,8 +3126,10 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           switch%te_alfa2 = val
         case (3)
           switch%te_alfa3 = val
-        case default
+        case (4)
           switch%te_alfa4 = val
+        case default
+          switch%te_alfa5 = val
         end select
       case (3)
         select case (ib)
@@ -3127,8 +3139,10 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           switch%ti_alfa2 = val
         case (3)
           switch%ti_alfa3 = val
-        case default
+        case (4)
           switch%ti_alfa4 = val
+        case default
+          switch%ti_alfa5 = val
         end select
       case default
         select case (ib)
@@ -3138,8 +3152,10 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           switch%vsa_alfa2 = val
         case (3)
           switch%vsa_alfa3 = val
-        case default
+        case (4)
           switch%vsa_alfa4 = val
+        case default
+          switch%vsa_alfa5 = val
         end select
       end select
       return
