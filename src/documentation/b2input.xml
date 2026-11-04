@@ -2886,6 +2886,14 @@
 				</description>
 			</switch>
 			<switch>
+				<name>b2sqel_te_min</name>
+				<default>0.0</default>
+				<type>real</type>
+				<description>
+					Minimum electron temperature, in eV, at which the atomic rate coefficients are evaluated. If greater than zero, the larger of Te and this value is used, so that the fits are not extrapolated below the range of the atomic data. Zero (default) means no lower limit; the plasma temperature itself is not changed.
+				</description>
+			</switch>
+			<switch>
 				<name>b2stel_phm0</name>
 				<default>1.0</default>
 				<type>real</type>

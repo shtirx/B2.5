@@ -77,6 +77,12 @@
 
 *   ..compute wrk0()=log(te()/ev)
       wrk0 = log(te/ev)
+*   ..optionally: keep the rate coefficients from being evaluated below
+*     b2sqel_te_min, so that the atomic data tables are not extrapolated
+*     below the temperature for which they were generated
+      if (switch%b2sqel_te_min.gt.0.0_R8) then
+       wrk0 = max(wrk0, log(switch%b2sqel_te_min))
+      endif
       art_rad = switch%art_rad
 
 #if ( defined(_OPENMP) && !defined(NO_OPENMP_B2SQEL) )

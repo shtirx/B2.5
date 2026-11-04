@@ -298,6 +298,7 @@ c phm switches
       real (kind=R8) :: b2sqel_phm0
       real (kind=R8) :: b2sqel_phm1
       real (kind=R8) :: b2sqel_phm2
+      real (kind=R8) :: b2sqel_te_min
       real (kind=R8) :: b2stel_phm0
       real (kind=R8) :: b2srdt_phm0
       real (kind=R8) :: b2srdt_phm1
@@ -927,6 +928,7 @@ c Zhdanov closure switches
       s % b2sqel_phm0 = 1.0_R8
       s % b2sqel_phm1 = 1.0_R8
       s % b2sqel_phm2 = 1.0_R8
+      s % b2sqel_te_min = 0.0_R8
       s % b2stel_phm0 = 1.0_R8
       s % b2srdt_phm0 = 1.0_R8
       s % b2srdt_phm1 = 1.0_R8
@@ -1628,6 +1630,7 @@ c phm switches
       call ipgetr ('b2sqel_phm0', s % b2sqel_phm0)
       call ipgetr ('b2sqel_phm1', s % b2sqel_phm1)
       call ipgetr ('b2sqel_phm2', s % b2sqel_phm2)
+      call ipgetr ('b2sqel_te_min', s % b2sqel_te_min)
       call ipgetr ('b2stel_phm0', s % b2stel_phm0)
       call ipgetr ('b2srdt_phm0', s % b2srdt_phm0)
       call ipgetr ('b2srdt_phm1', s % b2srdt_phm1)
@@ -2262,6 +2265,8 @@ c b2sqel
        call xertst (0.0_R8.le.min(s%b2sqel_phm0,
      &               s%b2sqel_phm1,s%b2sqel_phm2),
      &  'faulty parameter b2sqel phm0, phm1, phm2')
+       call xertst (0.0_R8.le.s%b2sqel_te_min,
+     &  'faulty parameter b2sqel_te_min')
 
 c b2stel
        call xertst (0.le.s%b2stel_styl0.and.s%b2stel_styl0.lt.4,
