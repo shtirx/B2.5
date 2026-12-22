@@ -826,8 +826,6 @@ cxpb size is changed in b2mod_dimensions
      .   'faulty parameters fb_regp!')
         call xertst(0.le.fb_reg_par(iFb,1).and.0.le.fb_reg_par(iFb,2),
      .   'faulty parameters fb_reg_par!')
-        call xertst(fb_type(iFb).ne.29,
-     .   'fb_type=29 is retired: use fb_type=19 with fb_field=2 (Te)')
         call xertst(fb_actuator(iFb).ne.10,
      .   'fb_actuator=10 is retired: use fb_actuator=9 with '//
      .   'fb_alfa_channel=2 (te)')
@@ -917,7 +915,8 @@ cxpb size is changed in b2mod_dimensions
 !     an Eirene surface), which is a surface property, not an inventory
           if ( fb_actuator(ifb).ne.11 .and.
      &         fb_actuator(ifbb).ne.11 .and.
-     &         fb_type(ifb).ne.19 .and. fb_type(ifbb).ne.19 ) then
+     &         fb_type(ifb).ne.19 .and. fb_type(ifbb).ne.19 .and.
+     &         fb_type(ifb).ne.30 .and. fb_type(ifbb).ne.30 ) then
             call xertst(.not.(is0.eq.is00
      &                .and.fb_rescale_option(ifbb).ne.10),
      &                'init_feedback: cannot '//
@@ -1037,19 +1036,22 @@ cxpb size is changed in b2mod_dimensions
             done = .true.
           endif
         ! include default to outer target for certain feedback schemes
-          if (fb_type(ifb).ge.23 .and. fb_type(ifb).le.26 .and.
+          if (((fb_type(ifb).ge.23 .and. fb_type(ifb).le.26)
+     &          .or.  fb_type(ifb).eq.29) .and.
      &        fb_reg_par(ifb,1).eq.0) then
             write(*,*) 'No fb_reg_par is found. '//
      &       'Setting fb_reg_par to 2 (presumably the outer target)'
             fb_reg_par(ifb,1) = 2
           end if
-          if (fb_type(ifb).ge.23 .and. fb_type(ifb).le.26 .and.
+          if (((fb_type(ifb).ge.23 .and. fb_type(ifb).le.26)
+     &          .or. fb_type(ifb).eq.29) .and.
      &        fb_reg_par(ifb,2).eq.0) fb_reg_par(ifb,2) = 2
         ! now look for feedback types requiring faces
           if ((fb_type(ifb).eq.6  .or. fb_type(ifb).eq.10 .or.
      &         fb_type(ifb).eq.11 .or. fb_type(ifb).eq.12 .or.
      &         fb_type(ifb).eq.13 .or.
-     &        (fb_type(ifb).ge.23 .and. fb_type(ifb).le.26))
+     &        (((fb_type(ifb).ge.23 .and. fb_type(ifb).le.26)
+     &            .or. fb_type(ifb).eq.29)))
      &        .and. .not.done) then
             call xertst(fb_reg_par(ifb,1).gt.0,
      &        'init_feedback: At lest one segment must be specified'//
@@ -2097,6 +2099,97 @@ cxpb size is changed in b2mod_dimensions
                 endif
               enddo
               fb_current(ifb) = fb_current(ifb)/vol_feedback
+
+            case (29) ! peak perpendicular saturation current
+
+              if(ncall.eq.0) then
+                if (fb_reg_par(ifb,1).eq.fb_reg_par(ifb,2)) then
+                  write(*,'(a,a,a,i3,a,i3)')
+     &             'compute_feedback_type: using ',
+     &             'peak perpendicular saturation current ',
+     &             'along boundary ',
+     &             fb_reg_par(ifb,1),' for sequence ',
+     &             b2espcr(fb_species(ifb))
+                else
+                  write(*,'(a,a,a,i3,a,i3)')
+     &             'compute_feedback_type: using ',
+     &             'peak perpendicular saturation current ',
+     &             'along boundaries ',
+     &             fb_reg_par(ifb,1),' to ',fb_reg_par(ifb,2),
+     &             ' for sequence ',b2espcr(fb_species(ifb))
+                end if
+                if (fb_type_inverse(ifb))
+     &           fb_target(ifb) = 1.0_R8/fb_target(ifb)
+              endif
+
+              fb_current(ifb) = 0.0_R8
+              is_start=-1
+              is_end=-1
+              do is=0, ns-1
+                if(b2espcr(is).eq.b2espcr(fb_species(ifb))) then
+                  if(is_start.eq.-1) is_start=is
+                  if(is_neutral(is)) cycle
+                  is_end=is
+                endif
+              enddo
+              fb_current(ifb) = 0.0_R8
+
+              iFc1 = fbRegP(ifb,1)
+              iFc2 = iFc1 + fbRegP(ifb,2) - 1
+              do k = iFc1, iFc2
+                iFc = fbReg(k)
+                iCv = maxval(mpg%fcCv(iFc,:));
+                ic = mpg%fcBc(iFc,1)
+                t1 = mpg%bcFcOr(ic)
+                t0 = 0.0_R8
+                t0 = t1*(dv%fch(iFc,0) + dv%fch(iFc,1))/geo%fcS(iFc)+
+     &               sqrt(pl%te(iCv)/(2*pi*me))*qe*dv%ne(iCv)*
+     &               expu2(min(0.0_R8,max(-50.0_R8,
+     &               -qe*pl%po(iCv)/pl%te(iCv))))*
+     &               abs(geo%fcPbs(iFc)/geo%fcS(iFc))
+                fb_current(ifb) = max(fb_current(ifb),t0)
+              enddo
+              if (fb_type_inverse(ifb))
+     &         fb_current(ifb) = 1.0_R8/fb_current(ifb)
+            case (30) ! average electron tempetature in flux tube
+
+              if(ncall.eq.0) then
+                write(*,'(a,a,i3,a,i3)')
+     &            'compute_feedback_type: using ',
+     &            'average value of field ' ,fb_field(ifb),
+     &             ' at iFt=', fb_reg_par(iFb,1)
+                if (fb_type_inverse(ifb))
+     &            fb_target(ifb) = 1.0_R8/fb_target(ifb)
+              endif
+              iFt = fb_reg_par(iFb,1)
+              sum_e = 0.0_R8
+              is_start=-1
+              is_end=-1
+              do is=0, ns-1
+                if(b2espcr(is).eq.b2espcr(fb_species(ifb))) then
+                  if(is_start.eq.-1) is_start=is
+                  if(is_neutral(is)) cycle
+                  is_end=is
+                endif
+              enddo
+              fb_current(ifb) = 0.0_R8
+
+              do k=1,mpg%ftCvP(iFt,2)
+                iCv = mpg%ftCv(k+mpg%ftCvP(iFt,1)-1)
+                if (fb_field(ifb).eq.2) then
+                  val = pl%te(iCv)
+                elseif (fb_field(ifb).eq.3) then
+                  val = pl%ti(iCv)
+                else
+                  val = dv%ne(iCv)
+                endif
+                fb_current(ifb) = fb_current(ifb) +
+     &                            val*geo%cvVol(iCv)
+                sum_e = sum_e + geo%cvVol(iCv)
+              enddo
+              fb_current(ifb) = fb_current(ifb)/(sum_e*qe)
+              if (fb_type_inverse(ifb))
+     &           fb_current(ifb) = 1.0_R8/fb_current(ifb)
             case default
                write(*,*) 'fb_type not coded ',
      &              fb_type(ifb)
