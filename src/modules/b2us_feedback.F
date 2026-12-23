@@ -2151,7 +2151,7 @@ cxpb size is changed in b2mod_dimensions
               enddo
               if (fb_type_inverse(ifb))
      &         fb_current(ifb) = 1.0_R8/fb_current(ifb)
-            case (30) ! average electron tempetature in flux tube
+            case (30) ! average ne,te,ti in flux tube
 
               if(ncall.eq.0) then
                 write(*,'(a,a,i3,a,i3)')
@@ -2177,9 +2177,9 @@ cxpb size is changed in b2mod_dimensions
               do k=1,mpg%ftCvP(iFt,2)
                 iCv = mpg%ftCv(k+mpg%ftCvP(iFt,1)-1)
                 if (fb_field(ifb).eq.2) then
-                  val = pl%te(iCv)
+                  val = pl%te(iCv)/qe
                 elseif (fb_field(ifb).eq.3) then
-                  val = pl%ti(iCv)
+                  val = pl%ti(iCv)/qe
                 else
                   val = dv%ne(iCv)
                 endif
@@ -2187,7 +2187,7 @@ cxpb size is changed in b2mod_dimensions
      &                            val*geo%cvVol(iCv)
                 sum_e = sum_e + geo%cvVol(iCv)
               enddo
-              fb_current(ifb) = fb_current(ifb)/(sum_e*qe)
+              fb_current(ifb) = fb_current(ifb)/(sum_e)
               if (fb_type_inverse(ifb))
      &           fb_current(ifb) = 1.0_R8/fb_current(ifb)
             case default
