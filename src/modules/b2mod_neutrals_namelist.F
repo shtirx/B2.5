@@ -367,7 +367,7 @@ csw 21feb2012
 #endif
 #else
       call xertst (nsd.le.DEF_NSD, 'faulty parameter nsd')
-      write (*,*) ' natm_id,natmid ',natm_in, natmid
+      write (*,*) ' natm_in,natmid ',natm_in, natmid
       call xertst (natm_in.le.NATMID, 'faulty parameter natm_in')
       call xertst (nmol_in.le.NMOLID, 'faulty parameter nmol_in')
       call xertst (nion_in.le.NIONID, 'faulty parameter nion_in')
@@ -429,7 +429,7 @@ cmb   b2recyc is set negative here to check whether the field was read. If not r
           ERECYC(is,:)=0.3_R8
         endif
       enddo
-cmb  Default Franck-Condon energy is 2eV per atom
+cmb  Default Franck-Condon energy is 3eV per atom
       e_fc= 3.0_R8
 cmb  Default is to accelerate ions everywhere with sheath potential (target & wall)
       accel_ion = 1

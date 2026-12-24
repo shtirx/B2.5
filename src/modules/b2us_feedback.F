@@ -259,6 +259,7 @@ cxpb size is changed in b2mod_dimensions
       type (mapping), intent (in) :: mpg
       type (geometry), intent (in) :: geo
       integer :: nFc, ns
+      integer, save :: gridGeometry
       integer ifb, ifbb, istrai, icount
       integer ifbreg, is, ib, is0, is00, is_start, is_end, iatm
       integer iband
@@ -344,7 +345,11 @@ cxpb size is changed in b2mod_dimensions
       call xertst (1.0_R8.le.volrec_overshoot.or.
      1 0.0_R8.eq.volrec_overshoot,
      1 'faulty internal parameter volrec_overshoot')
-      if (mpg%nnreg(0).le.2) then
+      gridGeometry = geometryId(mpg,geo,1)
+      if (gridGeometry.eq.GEOMETRY_LINEAR .or.
+     &    gridGeometry.eq.GEOMETRY_LIMITER .or.
+     &    gridGeometry.eq.GEOMETRY_CYLINDER .or.
+     &    gridGeometry.eq.GEOMETRY_ANNULUS) then
         coreregno = 0
       else
         coreregno = 1
@@ -1363,8 +1368,8 @@ cxpb size is changed in b2mod_dimensions
                 if(b2espcr(is).eq.b2espcr(fb_species(ifb))) then
                   if(is_start.eq.-1) is_start=is
                   if(is_neutral(is).and.switch%use_eirene.ne.0) cycle
-                  iFc1 = mpg%fsFcP(mpg%iFssep,1)
-                  iFc2 = iFc1 + mpg%fsFcP(mpg%iFssep,2) - 1
+                  iFc1 = mpg%fsFcP(mpg%iFssep(1,1),1)
+                  iFc2 = iFc1 + mpg%fsFcP(mpg%iFssep(1,1),2) - 1
 ! csc Here the idea is to follow the separatrix along its flux surface, then use the two CVs
 !     belonging to each face of the flux surface
                   do iFc = iFc1, iFc2
@@ -1381,9 +1386,9 @@ cxpb size is changed in b2mod_dimensions
                       end if
                     end if
                   end do
-                  if (mpg%iFssep2.gt.0) then
-                    iFc1 = mpg%fsFcP(mpg%iFssep2,1)
-                    iFc2 = iFc1 + mpg%fsFcP(mpg%iFssep2,2) - 1
+                  if (mpg%iFssep(1,2).gt.0) then
+                    iFc1 = mpg%fsFcP(mpg%iFssep(1,2),1)
+                    iFc2 = iFc1 + mpg%fsFcP(mpg%iFssep(1,2),2) - 1
                     do iFc = iFc1, iFc2
                       ic1 = mpg%fcCv(mpg%fsFc(iFc),1)
                       ic2 = mpg%fcCv(mpg%fsFc(iFc),2)
@@ -1811,13 +1816,14 @@ cxpb size is changed in b2mod_dimensions
 !     belonging to each face of the flux surface
                   do ic = 1, 2
                     if (ic.eq.1) then
-                      iFs = mpg%iFssep
+                      iFs = mpg%iFssep(1,1)
                     elseif (ic.eq.2.and.
      &               geometryType.eq.GEOMETRY_CDN) then
-                      iFs = mpg%iFssep2
+                      iFs = mpg%iFssep(1,2)
                     else
                       cycle
                     end if
+                    if (iFs.eq.0) cycle
                     do k = mpg%fsFcP(iFs,1),
      &                     mpg%fsFcP(iFs,1)+mpg%fsFcP(iFs,2)-1
                       iFc = mpg%fsFc(k)
@@ -3035,8 +3041,8 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
             end select
 
             if (fb_actuator(ifb).eq.1 .or.
-     &          fb_actuator(ifb).eq.3 .or.
-     &          fb_actuator(ifb).eq.8 .or.
+     &          (fb_actuator(ifb).ge.3 .and.
+     &          fb_actuator(ifb).le.8) .or.
      &          fb_actuator(ifb).eq.9 .or.
      &          fb_actuator(ifb).eq.11)
      >        write(*,'(a,1p,i3,g15.6)') 'feedback_actuator ',
@@ -3045,8 +3051,8 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           endif
 
           feedback_namelist_used = feedback_namelist_used .or.
-     &     fb_actuator(ifb).eq.1 .or. fb_actuator(ifb).eq.3 .or.
-     &     fb_actuator(ifb).eq.8 .or. fb_actuator(ifb).eq.11
+     &     fb_actuator(ifb).eq.1 .or. (fb_actuator(ifb).ge.3 .and.
+     &     fb_actuator(ifb).le.8) .or. fb_actuator(ifb).eq.11
 
           if (fb_current_prev(ifb).gt.0.0_R8) then
             saved_fb_prev(ifb) = fb_current_prev(ifb)
@@ -3445,7 +3451,7 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
         do iCv1 = mpg%nCi+1, nCv
           iFc = mpg%cvFc(mpg%cvFcP(iCv1,1))
           iCv = min(mpg%fcCv(iFc,1),mpg%fcCv(iFc,2))
-          if(mpg%cvOnClosedSurface(iCv)) then
+          if(core_boundary_face(mpg,iFc)) then
             if (switch%mdf_fnb.ne.0) then
               sna_core = sna_core + dv%fna_mdf(iFc,1,is)
             else
@@ -3548,7 +3554,7 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
         do iCv1 = mpg%nCi+1, nCv
           iFc = mpg%cvFc(mpg%cvFcP(iCv1,1))
           iCv = min(mpg%fcCv(iFc,1),mpg%fcCv(iFc,2))
-          if(mpg%cvOnClosedSurface(iCv)) then
+          if(core_boundary_face(mpg,iFc)) then
             if (switch%mdf_fnb.ne.0) then
               sna_core = sna_core + dv%fna_mdf(iFc,1,is)
             else

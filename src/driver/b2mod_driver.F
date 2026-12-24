@@ -44,7 +44,7 @@
      & , only : alloc_b2mod_zhfrtf, alloc_b2mod_zhfrtf_df,
      &          dealloc_b2mod_zhfrtf, dealloc_b2mod_zhfrtf_df
       use b2mod_frtf_nccorr
-     & , only : dealloc_b2mod_frtf_nccorr
+     & , only : alloc_b2mod_frtf_nccorr, dealloc_b2mod_frtf_nccorr
       use b2mod_boundary_namelist
       use b2mod_mwti
       use b2mod_file
@@ -217,7 +217,9 @@
      4  dt_min, dt_max, max_delta
 #ifndef NO_CDF
 #     include <netcdf.inc>
-      integer ncid
+      integer iret, ncid
+      integer, save :: cdf_default = 0    ! used for setting a default NetCDF format
+      integer, save :: cdf_old_format
 #endif
 #ifdef CATALYST
       logical use_catalyst
@@ -278,6 +280,8 @@
       real (kind=R8) ::
      *  delta_cdfmovie_time, save_cdfmovie_time
       real (kind=R8) ::
+     *  delta_cdfchord_time, save_cdfchord_time
+      real (kind=R8) ::
      *  delta_plasma_time, save_plasma_time
       real (kind=R8) ::
      *  delta_ids_time, save_ids_time
@@ -312,6 +316,7 @@
       save delta_tran_time, save_tran_time, tran_num
 #endif
       save delta_cdfmovie_time, save_cdfmovie_time
+      save delta_cdfchord_time, save_cdfchord_time
       save delta_plasma_time, save_plasma_time
       save delta_ids_time, save_ids_time
       save min_areshe, min_areshi, min_aresco, min_aresmo,
@@ -351,6 +356,7 @@
      1     tran_num/0/
 #endif
       data delta_cdfmovie_time/0.0_R8/, save_cdfmovie_time/0.0_R8/
+      data delta_cdfchord_time/0.0_R8/, save_cdfchord_time/0.0_R8/
       data delta_plasma_time/0.0_R8/, save_plasma_time/0.0_R8/
       data delta_ids_time/0.0_R8/, save_ids_time/0.0_R8/
       data min_areshe/0.0_R8/, min_areshi/0.0_R8/, min_aresco/0.0_R8/,
@@ -992,6 +998,7 @@
         call alloc_b2mod_mrel(nspecies, zmaxmax, ns)
         call alloc_b2mod_zhco(nspecies, nCv)
         call alloc_b2mod_zhfrtf(nCv, ns)
+        call alloc_b2mod_frtf_nccorr(nCv, ns)
         if (switch%zh_dist_fun.eq.1) then
           call alloc_b2mod_zhfrtf_df(nCv, ns)
         endif
@@ -1111,6 +1118,13 @@
        call xertst (delta_cdfmovie_time.eq.0.0_R8.or.
      &              delta_cdfmovie_time.ge.dtim,
      &  'b2mndr_cdfmovietim too short compared to timestep !')
+       call ipgetr ('b2mndr_cdfchordtim', delta_cdfchord_time)
+       if (delta_cdfchord_time.gt.0.0_R8)
+     >  write(*,*) 'Saving CDF chord files every ',
+     1  delta_cdfchord_time,' simulation seconds'
+       call xertst (delta_cdfchord_time.eq.0.0_R8.or.
+     &              delta_cdfchord_time.ge.dtim,
+     &  'b2mndr_cdfchordtim too short compared to timestep !')
        call ipgetr ('b2mndr_plasmatim', delta_plasma_time)
        if (delta_plasma_time.gt.0.0_R8)
      >  write(*,*) 'Saving plasma state files every ',
@@ -1361,6 +1375,51 @@ cwdk for now, dummy external state is created in b2mod_main
 csw 09oct2012
        call ipgeti ('b2mndr_old_style', old_style)             !pb 29.07.16
        call ipgeti ('b2mndr_av_read', ird_aver)                !pb 29.09.16
+#ifndef NO_CDF
+       call ipgeti ('b2mndr_cdf_default', cdf_default)
+       if (cdf_default .eq. 0) then        ! not set
+         write(*,*) 'Using the default NetCDF format'
+       else if (cdf_default .eq. 1) then   ! NetCDF classic
+         iret=NF_SET_DEFAULT_FORMAT(nf_format_classic,cdf_old_format)
+         write(*,*) 'Using the NetCDF classic format'
+       else if (cdf_default .eq. 2) then   ! NetCDF 64bit
+#ifdef NC_64BIT_OFFSET
+         iret=NF_SET_DEFAULT_FORMAT(nf_format_64bit_offset,
+     1    cdf_old_format)
+         write(*,*) 'Using the NetCDF 64bit offset format'
+#else
+         iret=NF_SET_DEFAULT_FORMAT(nf_format_64bit,cdf_old_format)
+         write(*,*) 'Using the NetCDF 64bit format'
+#endif
+#ifndef ITM
+       else if (cdf_default .eq. 3) then   ! NetCDF netcdf4
+         iret=NF_SET_DEFAULT_FORMAT(nf_format_netcdf4,cdf_old_format)
+         write(*,*) 'Using the NetCDF netcdf4 format'
+         open(unit=99,file='.netcdf4')
+         close(99)
+       else if (cdf_default .eq. 4) then   ! NetCDF netcdf4_classic
+         iret=NF_SET_DEFAULT_FORMAT(nf_format_netcdf4_classic,
+     1    cdf_old_format)
+         write(*,*) 'Using the NetCDF netcdf4_classic format'
+         open(unit=99,file='.netcdf4')
+         close(99)
+#else
+       else if (cdf_default .eq. 3 .or. cdf_default .eq. 4) then
+         call xerrab('NetCDF4 formats not supported on ITM domain!')
+#endif
+       else if (cdf_default .eq. 5) then   ! NetCDF 64bit_data
+#ifdef NC_64BIT_DATA
+         iret=NF_SET_DEFAULT_FORMAT(nf_format_64bit_data,cdf_old_format)
+         write(*,*) 'Using the NetCDF 64bit_data format'
+#else
+         write(*,*) 'NetCDF 64bit_data format unavailable'
+         write(*,*) 'Reverting to NetCDF 64bit format'
+         iret=NF_SET_DEFAULT_FORMAT(nf_format_64bit,cdf_old_format)
+#endif
+       else
+         call xerrab('b2mndr_cdf_default not in range 1::5')
+       endif
+#endif
        call ipgeti ('b2mndr_ids_save', ids_save )
        call ipgeti ('b2mndr_ids_av', ids_av )
        call xertst ( 0.le.ids_av, 'Invalid ids_av value')
@@ -1787,8 +1846,7 @@ cwdk eventually to be moved into init_geometry (or: defined through b2fgmtry)
 !      if (switch%solve_keps.gt.1 .and.
 !     &   .not.smax(nCv,state%pl%zt,1).gt.0.0_R8)
 !     .  state%pl%zt = state%pl%ti*1e5_R8
-      call createB2Diagnostic( nCv, ns, mpg%nnreg, state % diag )
-!WG_TODO      call init_state(mpg, geo, state)
+      call createB2Diagnostic( nCv, ns, mpg%nnreg, state%diag )
 
 *   initialize 2d batch averages
       if (ibatch_av_all > 0) call batch_av_all_init (nCv, ns)
@@ -2099,6 +2157,7 @@ c   --> better way doing this is necessary)
       save_plasma_time = tim + delta_plasma_time
       save_ids_time = tim + delta_ids_time
       save_cdfmovie_time = tim + delta_cdfmovie_time
+      save_cdfchord_time = tim + delta_cdfchord_time
 *   ..initialise tracing routines
       write(*,*) 'Calling alloc_b2mod_elements'
       call alloc_b2mod_elements(ns,zn,am)
@@ -2118,7 +2177,7 @@ c   --> better way doing this is necessary)
       if (switch%b2tqna_transport_inputfile .eq. 1) then
         call read_transport_input(transport_ip_filename)
       endif
-      call alloc_b2mod_numerics(nCv,ns,mpg%nnreg, switch)
+      call alloc_b2mod_numerics(nCv,ns,mpg%nnreg,switch)
       allocate(
      *   old_erosion(nwall,ntrack), old_deposition(nwall,ntrack))
       if (flag_optim .or. switch%b2optim_namelist .eq. 1) then
@@ -2142,7 +2201,6 @@ cxpb for neutral fluxes used in b2stbc_phys
       if(switch%b2stbc_feedback.eq.1.or.lfeedback) then
         call init_feedback(nFc, ns, switch, mpg, geo)
       endif
-!WG_TODO      call calc_mapping_rc (nx, ny, ns, mpg)
       nlimi = 0
 #ifdef B25_EIRENE
       filename=fort_lc//'44'
@@ -2176,12 +2234,25 @@ c new CDF movie option (1st frame at t=0)
         endif
         save_cdfmovie_time=save_cdfmovie_time+delta_cdfmovie_time
       endif
+c new CDF chord option (1st frame at t=0)
+      if(tim.ge.(save_cdfchord_time-dtim/2.0_R8).and.
+     1 delta_cdfchord_time.gt.0.0_R8) then
+        if(switch%use_eirene.eq.0) then
+#ifndef NO_CDF
+          call cdfchord(ncid,nCv,nFc,ns,geo,mpg,state,switch)
+#else
+          write(*,*) 'Compile b2mndr without NO_CDF option for chords!'
+#endif
+        endif
+        save_cdfchord_time=save_cdfchord_time+delta_cdfchord_time
+      endif
       idx = 0
       write (*,*) 'b2mndr_0, end: nCv = ',mpg%nCv
 
-      !Initialize residual if using Crank-Nicolson scheme
+      !Initialize plasma snapshots when using second-order schemes
       if ( itim.eq.0.and.(switch%b2mndt_ckn.eq.2
-     &     .or.switch%b2mndt_startup.eq.2) ) then
+     &   .or.(switch%b2mndt_bdf.eq.2.and.
+     &   switch%b2mndt_startup.eq.0)) ) then
         !Dummy call to b2mndt
         !Temporarily set dummy switch to 1
         switch%b2mndt_dummy = 1
@@ -2203,13 +2274,7 @@ c new CDF movie option (1st frame at t=0)
         !Set back dummy switch to default value of 0
         switch%b2mndt_dummy = 0
         !Update plasma snapshots with initialized residuals (without time-stepping sources)
-        state%psnl%resco0 = state%dv%resco0
-        state%psnl%resmo0 = state%dv%resmo0
-        state%psnl%reshe0 = state%dv%reshe0
-        state%psnl%reshi0 = state%dv%reshi0
-        state%psnl%reshn0 = state%dv%reshn0
-        state%psnl%reskt0 = state%dv%reskt0
-        state%psnl%reszt0 = state%dv%reszt0
+        call getB2PlasmaSnapshot(state%pl, state%dv, state%psnl)
       endif
 
       call subend()
@@ -2595,6 +2660,16 @@ c new CDF movie option
           write(*,*) 'Compile b2mndr without NO_CDF option for movies!'
 #endif
           save_cdfmovie_time=save_cdfmovie_time+delta_cdfmovie_time
+        endif
+c new CDF chord option
+        if(tim.ge.(save_cdfchord_time-dtim/2.0_R8).and.
+     1    delta_cdfchord_time.gt.0.0_R8) then
+#ifndef NO_CDF
+          call cdfchord(ncid,nCv,nFc,ns,geo,mpg,state,switch)
+#else
+          write(*,*) 'Compile b2mndr without NO_CDF option for chords!'
+#endif
+          save_cdfchord_time=save_cdfchord_time+delta_cdfchord_time
         endif
 #endif
         lwti = .false.
@@ -3659,6 +3734,15 @@ cxpb Copy the IDS to a temporary location with the new DD and then bring it back
         call cdfmovie(ncid,nCv,nFc,mpg%nCi,ns,geo,state,switch)
 #else
         write(*,*) 'Compile b2mndr without NO_CDF option for movies!'
+#endif
+      endif
+*   ..produce last CDF chord frame if not yet done
+      if(tim.gt.save_cdfchord_time-delta_cdfchord_time+dtim.and.
+     1  delta_cdfchord_time.gt.0.0_R8) then
+#ifndef NO_CDF
+        call cdfchord(ncid,nCv,nFc,ns,geo,mpg,state,switch)
+#else
+        write(*,*) 'Compile b2mndr without NO_CDF option for chords!'
 #endif
       endif
 *   ..produce 2d profiles if not yet done

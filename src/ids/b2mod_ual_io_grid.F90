@@ -1269,7 +1269,8 @@ contains
         select case ( geoId )
         case ( GEOMETRY_LINEAR )
             nGSubset = nGSubset + 6 + 2
-            if ( mpg%iFssep .ne. US_GRID_UNDEFINED ) nGSubset = nGSubset + 2
+            if ( mpg%iFssep(1,1) .ne. US_GRID_UNDEFINED ) &
+              &  nGSubset = nGSubset + 2
         case ( GEOMETRY_CYLINDER, GEOMETRY_ANNULUS )
             nGSubset = nGSubset + 6
         case ( GEOMETRY_LIMITER )
@@ -1298,7 +1299,7 @@ contains
         if (nomp.gt.0) nGSubset = nGSubset + 1
         if (nimp.gt.0) nGSubset = nGSubset + 1
         !! Inner/outer midplane separatrix
-        if (mpg%iFssep /= US_GRID_UNDEFINED) then
+        if (mpg%iFssep(1,1) /= US_GRID_UNDEFINED) then
           if (ifsepomp.ne.US_GRID_UNDEFINED) nGSubset = nGSubset + 1
           if (ifsepimp.ne.US_GRID_UNDEFINED) nGSubset = nGSubset + 1
         end if
@@ -2247,7 +2248,7 @@ contains
           do j = 1, 2
             if ( j.eq.1 ) iSubset = GRID_SUBSET_SEPARATRIX
             if ( j.eq.2 ) iSubset = GRID_SUBSET_ACTIVE_SEPARATRIX
-            if ( mpg%iFssep .ne. US_GRID_UNDEFINED ) then
+            if ( mpg%iFssep(1,1) .ne. US_GRID_UNDEFINED ) then
               GSubsetCount = GSubsetCount + 1
 
               call logmsg( LOGDEBUG,                                &
@@ -2261,12 +2262,13 @@ contains
                   &   iSubset, gridSubsetName ( iSubset ),    &
                   &   gridSubsetDescription( iSubset ) )
 
-              allocate( indexList2d(mpg%fsFcP(mpg%iFssep,2), SPACE_COUNT) )
+              allocate( indexList2d(mpg%fsFcP(mpg%iFssep(1,1),2), SPACE_COUNT) )
               indexList2d(:,SPACE_TOROIDALANGLE) = 1
-              do iInd = mpg%fsFcP(mpg%iFssep,1), &
-                      & mpg%fsFcP(mpg%iFssep,1) + mpg%fsFcP(mpg%iFssep,2) - 1
+              do iInd = mpg%fsFcP(mpg%iFssep(1,1),1), &
+                      & mpg%fsFcP(mpg%iFssep(1,1),1) + &
+                      & mpg%fsFcP(mpg%iFssep(1,1),2) - 1
                 ind = mpg%fsFc(iInd)
-                indexList2d( iInd-mpg%fsFcP(mpg%iFssep,1)+1, &
+                indexList2d( iInd-mpg%fsFcP(mpg%iFssep(1,1),1)+1, &
                       &        SPACE_POLOIDALPLANE ) = ind
               end do
 
@@ -2297,12 +2299,13 @@ contains
               &   iSubset, gridSubsetName ( iSubset ),    &
               &   gridSubsetDescription ( iSubset ) )
 
-          allocate( indexList2d(mpg%fsFcP(mpg%iFssep,2), SPACE_COUNT) )
+          allocate( indexList2d(mpg%fsFcP(mpg%iFssep(1,1),2), SPACE_COUNT) )
           indexList2d(:,SPACE_TOROIDALANGLE) = 1
-          do iInd = mpg%fsFcP(mpg%iFssep,1), &
-                  & mpg%fsFcP(mpg%iFssep,1) + mpg%fsFcP(mpg%iFssep,2) - 1
+          do iInd = mpg%fsFcP(mpg%iFssep(1,1),1), &
+                  & mpg%fsFcP(mpg%iFssep(1,1),1) + &
+                  & mpg%fsFcP(mpg%iFssep(1,1),2) - 1
             ind = mpg%fsFc(iInd)
-            indexList2d( iInd-mpg%fsFcP(mpg%iFssep,1)+1, &
+            indexList2d( iInd-mpg%fsFcP(mpg%iFssep(1,1),1)+1, &
                   &        SPACE_POLOIDALPLANE ) = ind
           end do
 
@@ -2330,29 +2333,34 @@ contains
               &   iSubset, gridSubsetName ( iSubset ),    &
               &   gridSubsetDescription ( iSubset ) )
 
-          if (mpg%iFssep2.eq.0) then
-            allocate( indexList2d(mpg%fsFcP(mpg%iFssep,2), SPACE_COUNT) )
+          if (mpg%iFssep(1,2).eq.0) then
+            allocate( indexList2d(mpg%fsFcP(mpg%iFssep(1,1),2), SPACE_COUNT) )
             indexList2d(:,SPACE_TOROIDALANGLE) = 1
-            do iInd = mpg%fsFcP(mpg%iFssep,1), &
-                    & mpg%fsFcP(mpg%iFssep,1) + mpg%fsFcP(mpg%iFssep,2) - 1
+            do iInd = mpg%fsFcP(mpg%iFssep(1,1),1), &
+                    & mpg%fsFcP(mpg%iFssep(1,1),1) + &
+                    & mpg%fsFcP(mpg%iFssep(1,1),2) - 1
               ind = mpg%fsFc(iInd)
-              indexList2d( iInd-mpg%fsFcP(mpg%iFssep,1)+1, &
+              indexList2d( iInd-mpg%fsFcP(mpg%iFssep(1,1),1)+1, &
                     &        SPACE_POLOIDALPLANE ) = ind
             end do
           else
-            allocate( indexList2d(mpg%fsFcP(mpg%iFssep,2)+mpg%fsFcP(mpg%iFssep2,2), &
+            allocate( indexList2d(mpg%fsFcP(mpg%iFssep(1,1),2) + &
+                    &             mpg%fsFcP(mpg%iFssep(1,2),2), &
                     &        SPACE_COUNT) )
             indexList2d(:,SPACE_TOROIDALANGLE) = 1
-            do iInd = mpg%fsFcP(mpg%iFssep,1), &
-                    & mpg%fsFcP(mpg%iFssep,1) + mpg%fsFcP(mpg%iFssep,2) - 1
+            do iInd = mpg%fsFcP(mpg%iFssep(1,1),1), &
+                    & mpg%fsFcP(mpg%iFssep(1,1),1) + &
+                    & mpg%fsFcP(mpg%iFssep(1,1),2) - 1
               ind = mpg%fsFc(iInd)
-              indexList2d( iInd-mpg%fsFcP(mpg%iFssep,1)+1, &
+              indexList2d( iInd-mpg%fsFcP(mpg%iFssep(1,1),1)+1, &
                     &        SPACE_POLOIDALPLANE ) = ind
             end do
-            do iInd = mpg%fsFcP(mpg%iFssep2,1), &
-                    & mpg%fsFcP(mpg%iFssep2,1) + mpg%fsFcP(mpg%iFssep2,2) - 1
+            do iInd = mpg%fsFcP(mpg%iFssep(1,2),1), &
+                    & mpg%fsFcP(mpg%iFssep(1,2),1) + &
+                    & mpg%fsFcP(mpg%iFssep(1,2),2) - 1
               ind = mpg%fsFc(iInd)
-              indexList2d( mpg%fsFcP(mpg%iFssep,2)+iInd-mpg%fsFcP(mpg%iFssep2,1)+1, &
+              indexList2d( mpg%fsFcP(mpg%iFssep(1,1),2) + iInd - &
+                    &      mpg%fsFcP(mpg%iFssep(1,2),1) + 1, &
                     &        SPACE_POLOIDALPLANE ) = ind
             end do
           end if
@@ -2381,12 +2389,13 @@ contains
               &   iSubset, gridSubsetName ( iSubset ),    &
               &   gridSubsetDescription ( iSubset ) )
 
-          allocate( indexList2d(mpg%fsFcP(mpg%iFssep,2), SPACE_COUNT) )
+          allocate( indexList2d(mpg%fsFcP(mpg%iFssep(1,1),2), SPACE_COUNT) )
           indexList2d(:,SPACE_TOROIDALANGLE) = 1
-          do iInd = mpg%fsFcP(mpg%iFssep,1), &
-                  & mpg%fsFcP(mpg%iFssep,1) + mpg%fsFcP(mpg%iFssep,2) - 1
+          do iInd = mpg%fsFcP(mpg%iFssep(1,1),1), &
+                  & mpg%fsFcP(mpg%iFssep(1,1),1) + &
+                  & mpg%fsFcP(mpg%iFssep(1,1),2) - 1
             ind = mpg%fsFc(iInd)
-            indexList2d( iInd-mpg%fsFcP(mpg%iFssep,1)+1, &
+            indexList2d( iInd-mpg%fsFcP(mpg%iFssep(1,1),1)+1, &
                   &        SPACE_POLOIDALPLANE ) = ind
           end do
 
@@ -2446,7 +2455,7 @@ contains
 
         !! Do grid subsets for separatrix points of interest
         !! Outer midplane separatrix
-        if (mpg%iFssep .ne. US_GRID_UNDEFINED) then
+        if (mpg%iFssep(1,1) .ne. US_GRID_UNDEFINED) then
 
           if (ifsepomp.ne.US_GRID_UNDEFINED) then
             GSubsetCount = GSubsetCount + 1
@@ -2511,8 +2520,8 @@ contains
           !! Outer strikepoint
           iVx = US_GRID_UNDEFINED
           do i = 1, mpg%nStr
-            if ( mpg%nnreg(0).le.7 .or. plasmaId.eq.GEOMETRY_DDN_TOP .or. &
-              & (mpg%nnreg(0).eq.8 .and. plasmaId.eq.GEOMETRY_SN) ) then
+            if ( mpg%nXpt.le.1 .or. plasmaId.eq.GEOMETRY_DDN_TOP .or. &
+              & (mpg%nXpt.ge.2 .and. plasmaId.eq.GEOMETRY_SN) ) then
               if (mpg%strDiv(i).eq.2) iVx = mpg%strVx(i)
             else if (plasmaId.eq.GEOMETRY_CDN .or. &
                    & plasmaId.eq.GEOMETRY_DDN_BOTTOM) then
@@ -2589,14 +2598,12 @@ contains
           !! Outer strikepoint inactive
           iVx = US_GRID_UNDEFINED
           do i = 1, mpg%nStr
-            if (mpg%nnreg(0).eq.7) then
+            if (plasmaId.eq.GEOMETRY_CDN.or.plasmaId.eq.GEOMETRY_DDN_BOTTOM) then
               if (mpg%strDiv(i).eq.3) iVx = mpg%strVx(i)
-            else if (mpg%nnreg(0).eq.8) then
-              if (plasmaId.eq.GEOMETRY_CDN.or.plasmaId.eq.GEOMETRY_DDN_BOTTOM) then
-                if (mpg%strDiv(i).eq.3) iVx = mpg%strVx(i)
-              else if (plasmaId.eq.GEOMETRY_DDN_TOP) then
-                if (mpg%strDiv(i).eq.4) iVx = mpg%strVx(i)
-              end if
+            else if (plasmaId.eq.GEOMETRY_DDN_TOP) then
+              if (mpg%strDiv(i).eq.4) iVx = mpg%strVx(i)
+            else
+              if (mpg%strDiv(i).eq.3) iVx = mpg%strVx(i)
             end if
           end do
           if (iVx .ne. US_GRID_UNDEFINED) then
@@ -2630,14 +2637,12 @@ contains
           !! Inner strikepoint inactive
           iVx = US_GRID_UNDEFINED
           do i = 1, mpg%nStr
-            if (mpg%nnreg(0).eq.7) then
+            if (plasmaId.eq.GEOMETRY_CDN.or.plasmaId.eq.GEOMETRY_DDN_BOTTOM) then
+              if (mpg%strDiv(i).eq.2) iVx = mpg%strVx(i)
+            else if (plasmaId.eq.GEOMETRY_DDN_TOP) then
+              if (mpg%strDiv(i).eq.1) iVx = mpg%strVx(i)
+            else
               if (mpg%strDiv(i).eq.4) iVx = mpg%strVx(i)
-            else if (mpg%nnreg(0).eq.8) then
-              if (plasmaId.eq.GEOMETRY_CDN.or.plasmaId.eq.GEOMETRY_DDN_BOTTOM) then
-                if (mpg%strDiv(i).eq.2) iVx = mpg%strVx(i)
-              else if (plasmaId.eq.GEOMETRY_DDN_TOP) then
-                if (mpg%strDiv(i).eq.1) iVx = mpg%strVx(i)
-              end if
             end if
           end do
           if (iVx .ne. US_GRID_UNDEFINED) then
