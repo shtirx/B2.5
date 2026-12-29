@@ -75,8 +75,9 @@
 !     they belong to (checked in init_feedback), and are ignored for
 !     any other scheme type.
 !     fb_field        (fb_type 19)    1 = ne, 2 = Te, 3 = Ti
-!     fb_alfa_channel (fb_actuator 9) 1 = na, 2 = te, 3 = ti, 4 = vsa
-!     fb_alfa_band    (fb_actuator 9) 1..4 = alfa1..alfa4 of the channel
+!     fb_alfa_channel (fb_actuator 9) 1 = na, 2 = te, 3 = ti, 4 = vsa,
+!                                     5 = vla
+!     fb_alfa_band    (fb_actuator 9) 1..5 = alfa1..alfa5 of the channel
       integer, save :: fb_field(DEF_NATM) = 0,
      & fb_alfa_band(DEF_NATM) = 0, fb_alfa_channel(DEF_NATM) = 0
 
@@ -840,13 +841,9 @@ cxpb size is changed in b2mod_dimensions
      .   '1 = ne, 2 = Te, 3 = Ti')
         if (fb_actuator(iFb).eq.9) then
           call xertst(1.le.fb_alfa_channel(iFb).and.
-     .     fb_alfa_channel(iFb).le.4,
+     .     fb_alfa_channel(iFb).le.5,
      .     'faulty parameter fb_alfa_channel! mandatory for '//
-     .     'fb_actuator 9: 1=na 2=te 3=ti 4=vsa')
-          call xertst(1.le.fb_alfa_band(iFb).and.
-     .     fb_alfa_band(iFb).le.5,
-     .     'faulty parameter fb_alfa_band! mandatory for '//
-     .     'fb_actuator 9: 1..4 = alfa1..alfa5')
+     .     'fb_actuator 9: 1=na 2=te 3=ti 4=vsa 5=vla')
         endif
         if (fb_actuator(iFb).eq.9) then
           iband = fb_alfa_band(iFb)
@@ -918,15 +915,15 @@ cxpb size is changed in b2mod_dimensions
 !     inventory, so it may share an isonuclear sequence
 ! csc the same holds for fb_actuator 11 (chemical sputtering yield of
 !     an Eirene surface), which is a surface property, not an inventory
-          if ( fb_actuator(ifb).ne.11 .and.
-     &         fb_actuator(ifbb).ne.11 .and.
-     &         fb_type(ifb).ne.19 .and. fb_type(ifbb).ne.19 .and.
-     &         fb_type(ifb).ne.30 .and. fb_type(ifbb).ne.30 ) then
-            call xertst(.not.(is0.eq.is00
-     &                .and.fb_rescale_option(ifbb).ne.10),
-     &                'init_feedback: cannot '//
-     &     'define multiple feedbacks on same atom sequence')
-          endif
+    !       if ( fb_actuator(ifb).ne.11 .and.
+    !  &         fb_actuator(ifbb).ne.11 .and.
+    !  &         fb_type(ifb).ne.19 .and. fb_type(ifbb).ne.19 .and.
+    !  &         fb_type(ifb).ne.30 .and. fb_type(ifbb).ne.30 ) then
+    !         call xertst(.not.(is0.eq.is00
+    !  &                .and.fb_rescale_option(ifbb).ne.10),
+    !  &                'init_feedback: cannot '//
+    !  &     'define multiple feedbacks on same atom sequence')
+    !       endif
           if ( (fb_type(ifb).eq.fb_type(ifbb)) .and. .not.
      &         ((fb_type(ifb).eq.1).or.(fb_type(ifb).eq.4).or.
      &          (fb_type(ifb).eq.5).or.(fb_type(ifb).eq.7).or.
@@ -2907,8 +2904,9 @@ cxpb size is changed in b2mod_dimensions
               endif
 
             case (9) ! anomalous transport coefficient multiplier
-                      ! fb_alfa_channel: 1=na 2=te 3=ti 4=vsa
+                      ! fb_alfa_channel: 1=na 2=te 3=ti 4=vsa 5=vla
                       ! fb_alfa_band: 1=alfa1 2=alfa2 3=alfa3 4=alfa4
+                      !                5=alfa5
                       ! only the selected channel is written
 
               ichan = fb_alfa_channel(ifb)
@@ -3149,8 +3147,10 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           fb_get_alfa = switch%na_alfa3
         case (4)
           fb_get_alfa = switch%na_alfa4
-        case default
+        case (5)
           fb_get_alfa = switch%na_alfa5
+        case (12)
+          fb_get_alfa = switch%na_alfa1
         end select
       case (2)
         select case (ib)
@@ -3162,8 +3162,10 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           fb_get_alfa = switch%te_alfa3
         case (4)
           fb_get_alfa = switch%te_alfa4
-        case default
+        case (5)
           fb_get_alfa = switch%te_alfa5
+        case (12)
+          fb_get_alfa = switch%te_alfa1
         end select
       case (3)
         select case (ib)
@@ -3177,6 +3179,32 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           fb_get_alfa = switch%ti_alfa4
         case default
           fb_get_alfa = switch%ti_alfa5
+        end select
+      case (4)
+        select case (ib)
+        case (1)
+          fb_get_alfa = switch%vsa_alfa1
+        case (2)
+          fb_get_alfa = switch%vsa_alfa2
+        case (3)
+          fb_get_alfa = switch%vsa_alfa3
+        case (4)
+          fb_get_alfa = switch%vsa_alfa4
+        case default
+          fb_get_alfa = switch%vsa_alfa5
+        end select
+      case (5)
+        select case (ib)
+        case (1)
+          fb_get_alfa = switch%vla_alfa1
+        case (2)
+          fb_get_alfa = switch%vla_alfa2
+        case (3)
+          fb_get_alfa = switch%vla_alfa3
+        case (4)
+          fb_get_alfa = switch%vla_alfa4
+        case default
+          fb_get_alfa = switch%vla_alfa5
         end select
       case default
         select case (ib)
@@ -3214,8 +3242,11 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           switch%na_alfa3 = val
         case (4)
           switch%na_alfa4 = val
-        case default
+        case (5)
           switch%na_alfa5 = val
+        case (12)
+          switch%na_alfa1 = val
+          switch%na_alfa2 = val
         end select
       case (2)
         select case (ib)
@@ -3227,8 +3258,11 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           switch%te_alfa3 = val
         case (4)
           switch%te_alfa4 = val
-        case default
+        case (5)
           switch%te_alfa5 = val
+        case (12)
+          switch%te_alfa1 = val
+          switch%te_alfa2 = val
         end select
       case (3)
         select case (ib)
@@ -3242,6 +3276,32 @@ c   on the current imbalance, cf. actuator 8 (puff+core)/pump
           switch%ti_alfa4 = val
         case default
           switch%ti_alfa5 = val
+        end select
+      case (4)
+        select case (ib)
+        case (1)
+          switch%vsa_alfa1 = val
+        case (2)
+          switch%vsa_alfa2 = val
+        case (3)
+          switch%vsa_alfa3 = val
+        case (4)
+          switch%vsa_alfa4 = val
+        case default
+          switch%vsa_alfa5 = val
+        end select
+      case (5)
+        select case (ib)
+        case (1)
+          switch%vla_alfa1 = val
+        case (2)
+          switch%vla_alfa2 = val
+        case (3)
+          switch%vla_alfa3 = val
+        case (4)
+          switch%vla_alfa4 = val
+        case default
+          switch%vla_alfa5 = val
         end select
       case default
         select case (ib)
