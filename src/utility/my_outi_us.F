@@ -6,6 +6,7 @@ c     File names will be appended with "*_st.dat".
       
       use b2mod_types
       use b2mod_ad
+      use b2mod_output, only : b2diag_iout_now
 #ifdef DBG
       use b2us_debug
 #endif     
@@ -26,6 +27,8 @@ c     File names will be appended with "*_st.dat".
       integer ic
       integer, save :: ncall = 0
       integer, save :: iappend = 0 !, ndigits = 6
+
+      if (.not. b2diag_iout_now) return
 
       if (ncall.eq.0) then
         call ipgeti('b2wdat_append', iappend)

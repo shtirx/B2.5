@@ -8,3 +8,4 @@ Added b2mod_chord_interp for interpolation of fields onto arbitrary (R,Z) and al
 Added b2mod_chord_interp_tri for interpolation of Eirene triangle quantities onto chords
 Added b2mod_chords and cdfchord producing the chord output file b2chords.nc
 Added b2mod_umfpack as new optional matrix solver
+Added b2mod_output to control output .dat dumps during inner iterations

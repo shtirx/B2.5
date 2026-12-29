@@ -16,6 +16,7 @@
 !      use b2mod_external
       use b2mod_b2_to_astra
       use b2mod_switches
+      use b2mod_output, only : b2diag_iout_now
       use b2us_geo
       use b2us_map
       use b2us_plasma
@@ -412,7 +413,7 @@
       st%srw%rcxhi=0.0_R8
       st%srw%rcxmo=0.0_R8
 
-      if (switch%iout_b2wdat .eq. 4) then  ! IYS 06.11.2017
+      if (switch%iout_b2wdat.eq.4 .and. b2diag_iout_now) then
         if (.not. allocated(shi0_cx)) then
           write(*,*) 'Allocating arrays for CX'
           allocate (shi0_cx(nCv,0:3))
@@ -456,7 +457,8 @@
         call b2saxpy (nCv*4, 1.0_R8, st%srw%shi0, 1, st%sr%shi, 1)
         call b2saxpy (nCv*4, 1.0_R8, st%srw%shn0, 1, st%sr%shn, 1)
 *      (no contribution to she, sne or sch)
-        if (switch%iout_b2wdat .eq. 4) then  ! IYS 06.11.2017
+*      CX sources diagnostics only on the last inner iteration
+        if (switch%iout_b2wdat.eq.4 .and. b2diag_iout_now) then
           write(*,*) 'Summing cx sources over hydrogenic neutrals'
           call b2saxpy (nCv*2*ns, 1.0_R8, st%srw%sna0, 1, sna0_cx, 1)
           call b2saxpy (nCv*4*ns, 1.0_R8, st%srw%smq0, 1, smo0_cx, 1)
@@ -464,7 +466,8 @@
         endif                         ! IYS 06.11.2017
       enddo
 
-      if (switch%iout_b2wdat .eq. 4) then  ! IYS 06.11.2017
+*      CX sources diagnostics only on the last inner iteration
+      if (switch%iout_b2wdat.eq.4 .and. b2diag_iout_now) then
         write(*,*) 'Writing CX sources'
         do is = 0,ns-1
           write (chns,'(i3.3)') is

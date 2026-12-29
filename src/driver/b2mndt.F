@@ -8,6 +8,8 @@
       use b2mod_constants
       use b2mod_diag
      &   , only : nnatmi, nnmoli, alloc_b2mod_diag
+      use b2mod_output
+     &   , only : b2diag_iout_now
       use b2mod_time
       use b2mod_file
       use b2mod_b2cmpa
@@ -323,6 +325,12 @@ ctmp.dpc
 *    ..intermediate iteration
         istg(1) = 0
     2   if (istg(1).lt.switch%nstg(1) .and. .not.quit_residual) then
+*      ..allow output dumps only in the last outer/intermediate iteration
+*      ..(with b2wdat_append enabled all iterations are written and
+*      .. appended, as before)
+            b2diag_iout_now = switch%b2wdat_append.ne.0 .or.
+     &                        (istg(0).eq.switch%nstg(0)-1 .and.
+     &                         istg(1).eq.switch%nstg(1)-1)
 *   ..calculate neoclassical transport only in intermediate loop
 !WG_TODO          newneo=.true.
 
@@ -447,6 +455,13 @@ ctmp.dpc
 *     ..inner iteration
           istg(2) = 0
     3     if (istg(2).lt.switch%nstg(2) .and. .not.quit_residual) then
+*      ..allow output dumps only in the last inner iteration
+*      ..(with b2wdat_append enabled all iterations are written and
+*      .. appended, as before)
+            b2diag_iout_now = switch%b2wdat_append.ne.0 .or.
+     &                        (istg(0).eq.switch%nstg(0)-1 .and.
+     &                         istg(1).eq.switch%nstg(1)-1 .and.
+     &                         istg(2).eq.switch%nstg(2)-1)
 *      ..basic iterative step
             ramp_call = switch%ramp_slow.eq.0.or.
      &                  (istg(0)+istg(1)+istg(2)).eq.0
@@ -600,6 +615,8 @@ ctmp.dpc
         istg(0) = istg(0)+1
         goto 1
       endif
+*   ..enable output dumps again
+      b2diag_iout_now = .true.
                   
       !once startup is done, switch back to BDF2 time-stepping scheme
       if (flag_startup.eq.1) then

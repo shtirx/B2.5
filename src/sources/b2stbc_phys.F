@@ -513,8 +513,9 @@ cwdk  now need to recompute full diamagnetic component for ud
           ENDIF
         ENDDO
       ENDIF
-
-      if (switch%b2npmo_iout.eq.1 .or. switch%iout_b2wdat.eq.4) then     !srv 11.09.09 {
+      
+      if ((switch%b2npmo_iout.eq.1 .or. switch%iout_b2wdat.eq.4) .and.            !srv 11.09.09 {
+     &      bc_for_equations.eq.'all') then              
        do is = 0, ns-1
         write (chns,'(i3.3)') is
         wrk0=srw%smo0(:,0,is)+
@@ -524,14 +525,16 @@ cwdk  now need to recompute full diamagnetic component for ud
         call my_out_us(70,nCv,0,wrk0,'b2stbc_phys_smo'//chns)
        enddo
       endif
-      if (switch%b2npco_iout.eq.1 .or. switch%iout_b2wdat.eq.4) then
+      if ((switch%b2npco_iout.eq.1 .or. switch%iout_b2wdat.eq.4) .and.
+     &      bc_for_equations.eq.'all') then
        do is = 0, ns-1
         write (chns,'(i3.3)') is
         wrk0=srw%sna0(:,0,is)+srw%sna0(:,1,is)*pl%na(:,is)
         call my_out_us(70,nCv,0,wrk0,'b2stbc_phys_sna'//chns)
        enddo
       endif
-      if (switch%b2npht_iout.eq.1 .or. switch%iout_b2wdat.eq.4) then
+      if ((switch%b2npht_iout.eq.1 .or. switch%iout_b2wdat.eq.4) .and.
+     &      bc_for_equations.eq.'all') then
        wrk0=srw%she0(:,0)+srw%she0(:,1)*pl%te+
      &      srw%she0(:,2)*dv%ne + srw%she0(:,3)*pl%te*dv%ne
        call my_out_us(70,nCv,0,wrk0,'b2stbc_phys_she')
@@ -547,24 +550,28 @@ cwdk  now need to recompute full diamagnetic component for ud
       endif
 
       if (switch%b2stbc_iout.eq.1) then
-       do is = 0, ns-1
-        write (chns,'(i3.3)') is
-        do k=0,3
-          write (chk,'(i1)') k
-          call my_out_us(70,nCv,0,srw%smo0(1,k,is),
-     &               'b2stbc_phys_smo'//chk//chns)
-        enddo
-        do k=0,1
-          write (chk,'(i1)') k
-          call my_out_us(70,nCv,0,srw%sna0(1,k,is),
-     &               'b2stbc_phys_sna'//chk//chns)
-        enddo
-       enddo
+        if (bc_for_equations.eq.'all') then
+         do is = 0, ns-1
+          write (chns,'(i3.3)') is
+          do k=0,3
+            write (chk,'(i1)') k
+            call my_out_us(70,nCv,0,srw%smo0(1,k,is),
+     &                 'b2stbc_phys_smo'//chk//chns)
+          enddo
+          do k=0,1
+            write (chk,'(i1)') k
+            call my_out_us(70,nCv,0,srw%sna0(1,k,is),
+     &                 'b2stbc_phys_sna'//chk//chns)
+          enddo
+         enddo
+        endif
        do k=0,3
          write (chk,'(i1)') k
          call my_out_us(70,nCv,0,srw%sch0(1,k),'b2stbc_phys_sch'//chk)
-         call my_out_us(70,nCv,0,srw%she0(1,k),'b2stbc_phys_she'//chk)
-         call my_out_us(70,nCv,0,srw%shi0(1,k),'b2stbc_phys_shi'//chk)
+         if (bc_for_equations.eq.'all') then
+          call my_out_us(70,nCv,0,srw%she0(1,k),'b2stbc_phys_she'//chk)
+          call my_out_us(70,nCv,0,srw%shi0(1,k),'b2stbc_phys_shi'//chk)
+         endif
        enddo
       endif                                                           !srv 11.09.09 }
 

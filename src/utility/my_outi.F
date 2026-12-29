@@ -1,4 +1,5 @@
       subroutine my_outi(nwrite, nx, ny, iarr, first_name) !srv 19.12.07
+      use b2mod_output, only : b2diag_iout_now
       integer nwrite, nx, ny
       integer iarr(-1:nx,-1:ny)
       character *(*) first_name
@@ -11,6 +12,7 @@
       character(7), save :: folder                        !srv 26.09.17
       logical file_opened
 
+      if (.not. b2diag_iout_now) return
       inquire(unit=nwrite,opened=file_opened)
       if (file_opened) then
          write(*,'(a23,i3,a20)')

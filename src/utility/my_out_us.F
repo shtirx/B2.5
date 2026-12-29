@@ -6,6 +6,7 @@ c     File names will be appended with "*_st.dat".
 
       use b2mod_types
       use b2mod_ad
+      use b2mod_output, only : b2diag_iout_now
 #ifdef DBG
       use b2us_debug
 #endif
@@ -30,6 +31,8 @@ c     File names will be appended with "*_st.dat".
 #ifdef _OPENMP
 !$omp threadprivate(ncall, iappend, ndigits)
 #endif 
+
+      if (.not. b2diag_iout_now) return
 
 #ifdef _OPENMP
 !$OMP CRITICAL(synch_my_out)

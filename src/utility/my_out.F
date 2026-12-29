@@ -1,5 +1,6 @@
       subroutine my_out(nwrite, nx, ny, fun, first_name)  !srv 19.12.07
       use b2mod_types
+      use b2mod_output, only : b2diag_iout_now
       integer nwrite, nx, ny
       real (kind=R8) :: fun(-1:nx,-1:ny)
       character *(*) first_name
@@ -16,6 +17,7 @@
 #endif
       character(7), save :: folder                        !srv 26.09.17
       logical file_opened
+      if (.not. b2diag_iout_now) return
       !$OMP CRITICAL(synch_my_out)
       inquire(unit=nwrite,opened=file_opened)
       if (file_opened) then
