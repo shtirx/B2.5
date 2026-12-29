@@ -223,11 +223,6 @@
           wrk = wbbl(ix,iy,0)*gs(ix,iy,0)*qac(ix,iy,0)
           if ((abs(wrk).lt.abs(pol_flux)) .and.
      &        isBoundaryCell(cflags(ix,iy,CELLFLAG_TYPE)) ) cycle
-          ! do not force a uniform flux where the poloidal flux of the
-          ! cell (its psi width) differs from the reference value, as in
-          ! the unstructured b2agbs
-          if (abs(abs(wrk)-abs(pol_flux))
-     &        .gt. cutoff_width*abs(pol_flux)) cycle
 
           wrk = pol_flux /
      .         (hz(ix,iy)*qz(ix,iy,1)*bb(ix,iy,0))
